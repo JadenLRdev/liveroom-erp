@@ -20,10 +20,10 @@ export function Sidebar(){
             <SectionLabel>Workspace</SectionLabel>
             <nav className="flex flex-col gap-0.5">
                 {workspaceNav.map(({label,icon:Icon,href})=>{
-                    cpnst active = pathname ===href;
+                    const active = pathname ===href;
                     return(
                         <Link
-                        key={htef}
+                        key={href}
                         href={href}
                         className={cn(
                             "flex h-[38px] items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors",
