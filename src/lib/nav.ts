@@ -1,5 +1,5 @@
 import type {LucideIcon} from "lucide-react";
-import {Bell,ChartColum,LayoutGrid,Package,SquareKanban,Users,Wallet} from "lucide-react";
+import {Bell,ChartColumn,LayoutGrid,Package,SquareKanban,Users,Wallet} from "lucide-react";
 
 export type NavLeaf = {label:string; href:string; match?: string[]};
 export type NavGroup = {label:string; icon:LucideIcon; base:string; items:NavLeaf[] };

@@ -1,62 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import {usePathname} from "next/navigation";
-import {ChevronDown,ChevronRight} from "lucide-react";
-import {activeLeaf,moduleNav,workspaceNav} from "@/lib/nav";
-import {currentUser} from "@/lib/mock/common";
-import {cn} from "@/lib/utils";
-import {Logo} from "./logo";
+import { usePathname } from "next/navigation";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { activeLeaf, moduleNav, workspaceNav } from "@/lib/nav";
+import { currentUser } from "@/lib/mock/common";
+import { cn } from "@/lib/utils";
+import { Logo } from "./logo";
 
-export function Sidebar(){
-    const pathname=usePathname();
+export function Sidebar() {
+  const pathname = usePathname();
 
-    return(
-        <aside className="stick top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-sidebar px-3.5 pt-[22px] pb-[18px] scrollbar-thin">
-            <Link href="/dashboard" className="px-2 pb-4">
-            <Logo/>
+  return (
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-sidebar px-3.5 pt-[22px] pb-[18px] scrollbar-thin">
+      <Link href="/dashboard" className="px-2 pb-4">
+        <Logo />
+      </Link>
+
+      <SectionLabel>Workspace</SectionLabel>
+      <nav className="flex flex-col gap-0.5">
+        {workspaceNav.map(({ label, icon: Icon, href }) => {
+          const active = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={cn(
+                "flex h-[38px] items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors",
+                active ? "bg-sidebar-active font-semibold text-ink" : "text-sidebar-text hover:bg-sidebar-hover",
+              )}
+            >
+              <Icon className={cn("size-[18px]", active ? "text-ink" : "text-sidebar-muted")} strokeWidth={1.9} />
+              {label}
             </Link>
+          );
+        })}
+      </nav>
 
-            <SectionLabel>Workspace</SectionLabel>
-            <nav className="flex flex-col gap-0.5">
-                {workspaceNav.map(({label,icon:Icon,href})=>{
-                    const active = pathname ===href;
-                    return(
-                        <Link
-                        key={href}
-                        href={href}
-                        className={cn(
-                            "flex h-[38px] items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors",
-                            active ? "big-sidebar-active font-semibold text-ink" : "text-sidebar-text hover:bg-sidebar-hover",
-                        )}
-                        >
-                            <Icon className={cn("size-[18px]",active ? "text-ink" : "text-sidebar-muted")} strokeWidth={1.9} />
-                            {label}
-                            </Link>
-                    );
-                })}
-
-                </nav>
-
-                <SectionLabel>Modules</SectionLabel>
-                <nav className="flex flex-col gap-0.5">
-                    {moduleNav.map((group)=>{
-                        const inGroup = pathname ===group.base || pathname.startsWith(group.base + "/");
-                        const leaf = inGroup ? activeLeaf(pathname,group) : null;
-                        const Icon = group.icon;
-                        return(
-                            <div key={group.base} className="flex flex-col">
-                                <Linkhref={group.items[0]!.href}
-                                className={cn(
-                                    "flex h-[38px] items-center justify-between rounded-control px-3 text-sm font-medium transition-colors",
-                                    inGroup ? "bg-sidebar-hover font-semibold text-sidebar-text" : "text-sidebar-text hover:bg-sidebar-hover",
+      <SectionLabel>Modules</SectionLabel>
+      <nav className="flex flex-col gap-0.5">
+        {moduleNav.map((group) => {
+          const inGroup = pathname === group.base || pathname.startsWith(group.base + "/");
+          const leaf = inGroup ? activeLeaf(pathname, group) : null;
+          const Icon = group.icon;
+          return (
+            <div key={group.base} className="flex flex-col">
+              <Link
+                href={group.items[0]!.href}
+                className={cn(
+                  "flex h-[38px] items-center justify-between rounded-control px-3 text-sm font-medium transition-colors",
+                  inGroup ? "bg-sidebar-hover font-semibold text-sidebar-text" : "text-sidebar-text hover:bg-sidebar-hover",
                 )}
-                >
+              >
                 <span className="flex items-center gap-3">
-                    <Icon className={cn("size-[18px]",inGroup ? "text-sidebar-text" : "text-sidebar-muted")} strokeWidth={1.9} />
-                    {group.label}
-                    </span>
-                            {inGroup ? <ChevronDown className="size-3.5 text-sidebar-muted" /> : <ChevronRight className="size-3.5 text-sidebar-muted" />}
+                  <Icon className={cn("size-[18px]", inGroup ? "text-sidebar-text" : "text-sidebar-muted")} strokeWidth={1.9} />
+                  {group.label}
+                </span>
+                {inGroup ? <ChevronDown className="size-3.5 text-sidebar-muted" /> : <ChevronRight className="size-3.5 text-sidebar-muted" />}
               </Link>
               {inGroup && (
                 <div className="flex flex-col gap-0.5 py-1">
