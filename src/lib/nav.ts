@@ -7,7 +7,7 @@ export type NavLink = {label:string; icon:LucideIcon; href:string };
 
 export const workspaceNav: NavLink[]=[
     {label:"Dashboard", icon:LayoutGrid, href:"/dashboard"},
-    {label: "Notifications",icon:Bell,href:}
+    {label: "Notifications",icon:Bell,href:"/dashboard"}
 ];
 
 export const moduleNav:NavGroup[]=[
