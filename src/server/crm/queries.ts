@@ -1,4 +1,4 @@
-import { clientKpis, clients } from "@/lib/mock/crm";
+import { clientKpis, clients, leadSources, leads } from "@/lib/mock/crm";
 import type { ClientHealth } from "@/lib/mock/crm";
 
 /**
@@ -52,4 +52,68 @@ export async function getClients() {
     rows,
     kpis: { total: k(0), active: k(1), lifetime: k(2), outstanding: k(3) },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Leads
+// ---------------------------------------------------------------------------
+
+export type LeadRow = {
+  id: string;
+  company: string;
+  contact: string;
+  contactTitle: string;
+  email: string;
+  industry: string;
+  city: string;
+  source: string;
+  ownerId: string | null;
+  owner: string;
+  score: number;
+  status: "New" | "Contacted" | "Qualified" | "Unqualified" | "Converted";
+  interest: string;
+  estValue: number;
+  scoreNote: string;
+  disqualifyReason: string | null;
+  lastActivity: string;
+  dealId: string | null;
+  dealCode: string | null;
+};
+
+const SOURCE_BUCKET: Record<string, string> = { Website: "Website", Referral: "Referral", LinkedIn: "LinkedIn", Event: "Events", Events: "Events" };
+
+export async function getLeads() {
+  // Mock data has no database ids / deals yet, so those fields are null.
+  const list: LeadRow[] = leads.map((l) => ({
+    id: l.id,
+    company: l.company,
+    contact: l.contact,
+    contactTitle: l.contactTitle,
+    email: l.email,
+    industry: l.industry,
+    city: l.city,
+    source: l.source,
+    ownerId: null,
+    owner: l.owner,
+    score: l.score,
+    status: l.status,
+    interest: l.interest,
+    estValue: l.estValue,
+    scoreNote: l.scoreNote,
+    disqualifyReason: null,
+    lastActivity: l.lastActivity,
+    dealId: null,
+    dealCode: null,
+  }));
+
+  const counts: Record<string, number> = { All: list.length, New: 0, Contacted: 0, Qualified: 0, Unqualified: 0, Converted: 0 };
+  for (const l of list) counts[l.status] = (counts[l.status] ?? 0) + 1;
+
+  const bucketCounts = new Map<string, number>();
+  for (const l of list) {
+    const b = SOURCE_BUCKET[l.source] ?? "Other";
+    bucketCounts.set(b, (bucketCounts.get(b) ?? 0) + 1);
+  }
+  const sources = leadSources.map((s) => ({ name: s.name, color: s.color, value: list.length ? Math.round(((bucketCounts.get(s.name) ?? 0) / list.length) * 100) : 0 }));
+  return { leads: list, counts, sources, sourceOptions: [...new Set(["Website", "Referral", "LinkedIn", "Event", "Cold call", ...list.map((l) => l.source)])] };
 }
