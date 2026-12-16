@@ -1,29 +1,30 @@
-import type {LucideIcon} from "lucide-react";
-import {Bell,ChartColumn,LayoutGrid,Package,SquareKanban,Users,Wallet} from "lucide-react";
 
-export type NavLeaf = {label:string; href:string; match?: string[]};
-export type NavGroup = {label:string; icon:LucideIcon; base:string; items:NavLeaf[] };
-export type NavLink = {label:string; icon:LucideIcon; href:string };
+import type { LucideIcon } from "lucide-react";
+import { Bell, ChartColumn, LayoutGrid, Package, SquareKanban, Users, Wallet } from "lucide-react";
 
-export const workspaceNav: NavLink[]=[
-    {label:"Dashboard", icon:LayoutGrid, href:"/dashboard"},
-    {label: "Notifications",icon:Bell,href:"/notifications"}
+export type NavLeaf = { label: string; href: string; match?: string[] };
+export type NavGroup = { label: string; icon: LucideIcon; base: string; items: NavLeaf[] };
+export type NavLink = { label: string; icon: LucideIcon; href: string };
+
+export const workspaceNav: NavLink[] = [
+  { label: "Dashboard", icon: LayoutGrid, href: "/dashboard" },
+  { label: "Notifications", icon: Bell, href: "/notifications" },
 ];
 
-export const moduleNav:NavGroup[]=[
-    {
-        label:"Finance & Accounting",
-        icon: Wallet,
-        base:"/finance",
-        items:[
-            { label: "Overview", href: "/finance" },
+export const moduleNav: NavGroup[] = [
+  {
+    label: "Finance & Accounting",
+    icon: Wallet,
+    base: "/finance",
+    items: [
+      { label: "Overview", href: "/finance" },
       { label: "Invoices", href: "/finance/invoices" },
       { label: "Expenses", href: "/finance/expenses" },
       { label: "Budgets", href: "/finance/budgets" },
       { label: "Payments", href: "/finance/payments" },
-        ],
-    },
-    {
+    ],
+  },
+  {
     label: "CRM & Sales",
     icon: Users,
     base: "/crm",
@@ -46,7 +47,8 @@ export const moduleNav:NavGroup[]=[
       { label: "Milestones", href: "/projects/milestones" },
       { label: "Resource Allocation", href: "/projects/resources" },
     ],
-  },{
+  },
+  {
     label: "Inventory & Assets",
     icon: Package,
     base: "/inventory",
@@ -57,7 +59,7 @@ export const moduleNav:NavGroup[]=[
       { label: "Procurement", href: "/inventory/procurement" },
     ],
   },
-   {
+  {
     label: "Admin & Analytics",
     icon: ChartColumn,
     base: "/admin",
@@ -72,6 +74,7 @@ export const moduleNav:NavGroup[]=[
   },
 ];
 
+/** Picks the most specific submenu item matching the current path. */
 export function activeLeaf(pathname: string, group: NavGroup): string | null {
   let best: { href: string; len: number } | null = null;
   for (const item of group.items) {
