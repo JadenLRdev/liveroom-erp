@@ -1,4 +1,4 @@
-import { clientKpis, clients, leadSources, leads, pipelineDeals, pipelineKpis, slugify } from "@/lib/mock/crm";
+import { allDeals, clientKpis, clients, dealDetails, leadSources, leads, pipelineDeals, pipelineKpis, slugify } from "@/lib/mock/crm";
 import { formatLKR } from "@/lib/utils";
 import type { ClientHealth } from "@/lib/mock/crm";
 
@@ -209,3 +209,69 @@ export async function getPipeline() {
   const owners: Option[] = managers.map(({ id, name }) => ({ id, name }));
   return { deals, kpis, quarters, owners, clients: clientOptions, managers };
 }
+
+// ---------------------------------------------------------------------------
+// Deal detail
+// ---------------------------------------------------------------------------
+
+export type Stage = "Lead" | "Qualified" | "Proposal" | "Negotiation" | "Won" | "Lost";
+
+export type Automation = { title: string; detail: string; href: string; from: string; to?: string; done: boolean };
+
+export async function getDealDetail(id: string) {
+  const d = allDeals.find((x) => x.id === id.toLowerCase());
+  if (!d) return null;
+
+  // Full mock details exist only for the won deal dl-118; other deals use defaults.
+  const extra = dealDetails[d.id];
+  const client = clients.find((c) => c.name === d.client);
+  const clientId = client?.slug ?? slugify(d.client);
+  const won = d.stage === "Won";
+
+  const automation: Automation[] = extra
+    ? extra.automation.map((a) => ({ ...a, done: won }))
+    : [
+        { title: "Contract generated", detail: "Contract created with the deal value, period and billing type", href: "/crm/proposals", from: "CRM", done: false },
+        { title: "Project created", detail: "Budget, dates and client copied from the contract", href: "/projects", from: "CRM", to: "Projects", done: false },
+        { title: "Draft invoice / billing schedule", detail: "Fixed price -> draft invoice; Milestone -> 30 / 40 / 30 billing schedule", href: "/finance/invoices", from: "CRM", to: "Finance", done: false },
+        { title: "Client becomes an active customer", detail: `${d.client} profile updated`, href: `/crm/clients/${clientId}`, from: "CRM", done: false },
+        { title: "Kick-off notification", detail: "Project Manager and Finance team notified", href: "/notifications", from: "CRM", to: "Admin", done: false },
+      ];
+
+  return {
+    deal: {
+      id: d.id,
+      code: d.code,
+      title: d.title,
+      heading: extra?.heading ?? d.title.charAt(0).toUpperCase() + d.title.slice(1),
+      value: d.value,
+      probability: d.probability,
+      stage: d.stage as Stage,
+      source: d.source || "-",
+      owner: d.owner,
+      ownerId: d.owner, // mock: owner name doubles as the id
+      expectedClose: null as string | null,
+      close: d.close,
+      closedOn: extra?.closedOn ?? (won ? d.close.replace("Signed ", "") : "-"),
+      lostReason: null as string | null,
+      clientId,
+      client: d.client,
+    },
+    client: {
+      id: clientId,
+      legalName: extra?.clientLegalName ?? d.client,
+      meta: extra?.clientMeta ?? (client ? `${client.industry} | ${client.city}` : "Prospect"),
+      contact: extra?.clientContact ?? (client ? `${client.contact} - Primary contact` : "Contact not assigned"),
+      email: extra?.clientEmail ?? "-",
+      lifetime: extra?.clientLifetime ?? (client ? `Lifetime value ${client.lifetime}` : "New prospect"),
+    },
+    contractLabel: extra?.contract ?? "Generated on win",
+    billing: extra?.billing ?? "To be agreed",
+    project: d.project ? { id: d.project.href.split("/").pop()!, code: d.project.code } : null,
+    invoice: d.invoice ? { id: d.invoice.href.split("/").pop()!, number: d.invoice.code } : null,
+    automation,
+    timeline: extra?.timeline ?? [{ title: `Deal in ${d.stage} stage`, date: `Expected close ${d.close}` }],
+  };
+}
+
+export type DealDetail = NonNullable<Awaited<ReturnType<typeof getDealDetail>>>;
