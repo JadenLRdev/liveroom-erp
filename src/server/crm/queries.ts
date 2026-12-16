@@ -1,4 +1,5 @@
-import { clientKpis, clients, leadSources, leads } from "@/lib/mock/crm";
+import { clientKpis, clients, leadSources, leads, pipelineDeals, pipelineKpis, slugify } from "@/lib/mock/crm";
+import { formatLKR } from "@/lib/utils";
 import type { ClientHealth } from "@/lib/mock/crm";
 
 /**
@@ -116,4 +117,95 @@ export async function getLeads() {
   }
   const sources = leadSources.map((s) => ({ name: s.name, color: s.color, value: list.length ? Math.round(((bucketCounts.get(s.name) ?? 0) / list.length) * 100) : 0 }));
   return { leads: list, counts, sources, sourceOptions: [...new Set(["Website", "Referral", "LinkedIn", "Event", "Cold call", ...list.map((l) => l.source)])] };
+}
+
+// ---------------------------------------------------------------------------
+// Sales pipeline
+// ---------------------------------------------------------------------------
+
+export type OpenStage = "Lead" | "Qualified" | "Proposal" | "Negotiation";
+
+export type BoardDeal = {
+  id: string;
+  code: string;
+  clientId: string;
+  client: string;
+  title: string;
+  value: number;
+  probability: number;
+  ownerId: string | null;
+  owner: string;
+  close: string;
+  expectedClose: string | null;
+  quarter: string;
+  stage: OpenStage | "Won";
+  source: string;
+  project?: { code: string; href: string };
+  invoice?: { code: string; href: string };
+};
+
+const lkr = (n: number) => formatLKR(n, { compact: true });
+
+// Mock close dates have no year ("30 Dec", "Signed 01 Oct"), so we assume
+// Oct-Dec = 2026 and Jan-Sep = 2027 (current quarter and the next ones).
+const MONTH_QUARTER: Record<string, number> = { Jan: 1, Feb: 1, Mar: 1, Apr: 2, May: 2, Jun: 2, Jul: 3, Aug: 3, Sep: 3, Oct: 4, Nov: 4, Dec: 4 };
+
+function quarterOfClose(close: string) {
+  const q = MONTH_QUARTER[close.slice(-3)];
+  if (!q) return "";
+  return `Q${q} ${q === 4 ? 2026 : 2027}`;
+}
+
+export async function getClientOptions(): Promise<Option[]> {
+  return clients.map((c) => ({ id: c.slug, name: c.name }));
+}
+
+export async function getManagers(): Promise<(Option & { title: string })[]> {
+  // Mock: the deal owners act as the managers list.
+  const names = Array.from(new Set(pipelineDeals.map((d) => d.owner))).sort();
+  return names.map((name) => ({ id: name, name, title: "Account Manager" }));
+}
+
+export async function getPipeline() {
+  const deals: BoardDeal[] = pipelineDeals.map((d) => ({
+    id: d.id,
+    code: d.code,
+    clientId: slugify(d.client),
+    client: d.client,
+    title: d.title,
+    value: d.value,
+    probability: d.probability,
+    ownerId: d.owner, // mock: owner name doubles as the id
+    owner: d.owner,
+    close: d.close,
+    expectedClose: null,
+    quarter: quarterOfClose(d.close),
+    stage: d.stage,
+    source: d.source,
+    project: d.project,
+    invoice: d.invoice,
+  }));
+
+  const open = deals.filter((d) => d.stage !== "Won");
+  const openTotal = open.reduce((s, d) => s + d.value, 0);
+  const weighted = open.reduce((s, d) => s + (d.value * d.probability) / 100, 0);
+  const kpis = {
+    openPipeline: lkr(openTotal),
+    openNote: `${open.length} deals`,
+    openDelta: `+${open.filter((d) => d.stage === "Lead").length} new`, // mock: Lead-stage deals count as new
+    weightedForecast: lkr(weighted),
+    weightedShare: `${Math.round((weighted / Math.max(1, openTotal)) * 100)}% of open`,
+    quarter: "Q4 2026",
+    winRate: pipelineKpis.winRate, // static mock value (no deal history yet)
+    winRateDelta: undefined as string | undefined,
+    winRateUp: true,
+    avgCycle: pipelineKpis.avgCycle, // static mock value
+    avgCycleDelta: undefined as string | undefined,
+    avgCycleUp: true,
+  };
+
+  const quarters = [...new Set(deals.map((d) => d.quarter).filter(Boolean))].sort((a, b) => a.slice(3).localeCompare(b.slice(3)) || a.localeCompare(b));
+  const [clientOptions, managers] = await Promise.all([getClientOptions(), getManagers()]);
+  const owners: Option[] = managers.map(({ id, name }) => ({ id, name }));
+  return { deals, kpis, quarters, owners, clients: clientOptions, managers };
 }
