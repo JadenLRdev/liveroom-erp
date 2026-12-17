@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { assets } from "../../../src/lib/mock/inventory";
-import { AssetRegister } from "../../../src/components/inventory/asset-register";
+import { assets } from "../../../../lib/mock/inventory";
+import { AssetRegister } from "../../../../components/inventory/asset-register";
 
 export const metadata = { title: "Asset register | LiveroomOne" };
 
@@ -16,3 +16,4 @@ export default function AssetsPage() {
     </>
   );
 }
+
