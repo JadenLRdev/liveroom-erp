@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {
   assets, assetCategories, licenses, maintenanceDue, procurementRequests,
-} from "../../src/lib/mock/inventory";
+} from "../../../lib/mock/inventory";
 
 export const metadata = { title: "Inventory overview | LiveroomOne" };
 
@@ -121,3 +121,4 @@ export default function InventoryPage() {
     </main>
   );
 }
+
