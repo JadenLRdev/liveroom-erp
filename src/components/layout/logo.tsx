@@ -10,7 +10,7 @@ export function Logo({ size = 36, inverse = true, className }: { size?: number; 
         LR
       </span>
       <span className="flex flex-col">
-        <span className={cn("text-[17px] leading-[21px] font-bold", inverse ? "text-white" : "text-ink")}>Liveroom</span>
+        <span className={cn("text-[17px] leading-[21px] font-bold", inverse ? "text-white" : "text-ink")}>LiveroomOne</span>
         <span className={cn("text-[11px] leading-[14px]", inverse ? "text-sidebar-muted" : "text-muted")}>Enterprise Resource Planning</span>
       </span>
     </span>
