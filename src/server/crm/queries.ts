@@ -1,4 +1,4 @@
-import { allDeals, clientKpis, clients, dealDetails, leadSources, leads, pipelineDeals, pipelineKpis, slugify } from "@/lib/mock/crm";
+import { allDeals, clientKpis, clients, contracts, dealDetails, leadSources, leads, pipelineDeals, pipelineKpis, proposalTemplates, proposals, renewals, slugify } from "@/lib/mock/crm";
 import { formatLKR } from "@/lib/utils";
 import type { ClientHealth } from "@/lib/mock/crm";
 
@@ -275,3 +275,95 @@ export async function getDealDetail(id: string) {
 }
 
 export type DealDetail = NonNullable<Awaited<ReturnType<typeof getDealDetail>>>;
+
+// ---------------------------------------------------------------------------
+// Proposals & contracts
+// ---------------------------------------------------------------------------
+
+export type ContractRow = {
+  id: string;
+  code: string;
+  title: string;
+  client: string;
+  value: number;
+  start: string;
+  end: string;
+  startDate: string;
+  endDate: string;
+  billingType: string;
+  status: "Draft" | "Awaiting signature" | "Signed" | "Expired";
+  dealId: string | null;
+  dealOpen: boolean;
+  linked: { type: "project" | "invoice"; label: string; href: string } | { type: "text"; label: string; tone?: "danger" };
+};
+
+export type ProposalRow = {
+  id: string;
+  code: string;
+  version: string;
+  title: string;
+  client: string;
+  value: number;
+  validUntil: string;
+  owner: string;
+  status: "Draft" | "Sent" | "Accepted" | "Rejected" | "Expired";
+  dealId: string;
+};
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// "01 Jul 2026" -> "2026-07-01"
+function toIsoDate(s: string) {
+  const [d, m, y] = s.split(" ");
+  const month = MONTH_NAMES.indexOf(m ?? "") + 1;
+  if (!d || !y || month === 0) return "";
+  return `${y}-${String(month).padStart(2, "0")}-${d.padStart(2, "0")}`;
+}
+
+export async function getDocuments() {
+  const contractRows: ContractRow[] = contracts.map((c) => {
+    const deal = allDeals.find((d) => d.id === c.dealId);
+    return {
+      id: c.code.toLowerCase(),
+      code: c.code,
+      title: c.title,
+      client: c.client,
+      value: c.value,
+      start: c.start,
+      end: c.end,
+      startDate: toIsoDate(c.start),
+      endDate: toIsoDate(c.end),
+      billingType: /retainer/i.test(c.title) ? "Retainer" : "Milestone", // mock data has no billing type
+      status: c.status,
+      dealId: c.dealId,
+      dealOpen: !!deal && deal.stage !== "Won",
+      linked: c.linked,
+    };
+  });
+
+  const proposalRows: ProposalRow[] = proposals.map((p) => ({
+    id: `${p.code.toLowerCase()}-${p.version}`,
+    code: p.code,
+    version: p.version,
+    title: p.title,
+    client: p.client,
+    value: p.value,
+    validUntil: p.validUntil,
+    owner: p.owner,
+    status: p.status,
+    dealId: p.dealId,
+  }));
+
+  return {
+    contracts: contractRows,
+    proposals: proposalRows,
+    templates: proposalTemplates,
+    counts: { contracts: contractRows.length, proposals: proposalRows.length, templates: proposalTemplates.length },
+    eSignature: [
+      { label: "Signed", value: contractRows.filter((c) => c.status === "Signed").length },
+      { label: "Awaiting", value: contractRows.filter((c) => c.status === "Awaiting signature").length },
+      { label: "Draft", value: contractRows.filter((c) => c.status === "Draft").length },
+    ],
+    renewals, // static mock list (no real dates to compare yet)
+  };
+}
