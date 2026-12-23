@@ -1,4 +1,4 @@
-import { allDeals, clientKpis, clients, contracts, dealDetails, leadSources, leads, pipelineDeals, pipelineKpis, proposalTemplates, proposals, renewals, slugify } from "@/lib/mock/crm";
+import { allDeals, clientKpis, clients, contracts, conversionFunnel, dealDetails, leadSources, leads, pipelineDeals, pipelineKpis, proposalTemplates, proposals, recentWins, renewals, slugify, topPerformers, wonVsTarget } from "@/lib/mock/crm";
 import { formatLKR } from "@/lib/utils";
 import type { ClientHealth } from "@/lib/mock/crm";
 
@@ -365,5 +365,41 @@ export async function getDocuments() {
       { label: "Draft", value: contractRows.filter((c) => c.status === "Draft").length },
     ],
     renewals, // static mock list (no real dates to compare yet)
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Overview
+// ---------------------------------------------------------------------------
+
+export async function getOverview() {
+  const open = pipelineDeals.filter((d) => d.stage !== "Won");
+  const won = pipelineDeals.filter((d) => d.stage === "Won");
+  const newLeads = leads.filter((l) => l.status === "New").length;
+
+  const kpis = {
+    openPipeline: lkr(open.reduce((s, d) => s + d.value, 0)),
+    openNote: `${open.length} deals`,
+    openDelta: `+${open.filter((d) => d.stage === "Lead").length} new`, // mock: Lead-stage deals count as new
+    wonQuarter: lkr(won.reduce((s, d) => s + d.value, 0)),
+    wonDelta: "New", // mock: no previous-quarter history to compare with
+    wonNote: `${contracts.filter((c) => c.status === "Signed").length} contracts`,
+    winRate: pipelineKpis.winRate, // static mock value, same as the Pipeline page
+    winRateDelta: undefined as string | undefined,
+    winRateNote: "vs Q3",
+    winRateUp: true,
+    newLeadsLabel: "New Leads",
+    newLeads: String(newLeads),
+    newLeadsDelta: `+${newLeads}`,
+    newLeadsNote: "awaiting first contact",
+  };
+
+  return {
+    kpis,
+    trend: wonVsTarget,
+    topPerformers,
+    funnel: conversionFunnel.map(({ stage, color, count, note }) => ({ stage, color, count, note })),
+    funnelLabel: "Q4 2026",
+    recentWins,
   };
 }
