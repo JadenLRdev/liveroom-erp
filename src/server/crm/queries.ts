@@ -476,8 +476,12 @@ export async function getProposalEditor(opts: { id?: string; dealId?: string }) 
     const max = mine.reduce((m, p) => Math.max(m, Number(p.version.slice(1))), 0);
     return { id: d.id, code: d.code, title: d.title, clientId: slugify(d.client), nextReference: max ? `${mine[0]!.code} | v${max + 1}` : `${fresh} | v1` };
   });
-  const clientOptions: Option[] = [...new Map(dealList.map((d) => [slugify(d.client), d.client])).entries()].map(([id, name]) => ({ id, name }));
-
+  const clientOptions = [...new Map(dealList.map((d) => [slugify(d.client), d.client])).entries()].map(([id, name]) => ({
+    id,
+    name,
+    // The builder shows the legal name: from the mock profile when we have one, otherwise "Name (Pvt) Ltd".
+    legalName: clients.some((c) => c.slug === id) ? mockClientProfile(id).legalName : name.endsWith(".") ? name : `${name} (Pvt) Ltd`,
+  }));
   return {
     proposal: row
       ? {
