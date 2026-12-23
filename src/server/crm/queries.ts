@@ -1,4 +1,4 @@
-import { allDeals, clientKpis, clients, contracts, conversionFunnel, dealDetails, getClientProfile as mockClientProfile, leadSources, leads, pipelineDeals, pipelineKpis, proposalTemplates, proposals, recentWins, renewals, slugify, topPerformers, wonVsTarget } from "@/lib/mock/crm";
+import { allDeals, billingTypes, clientKpis, clients, contracts, conversionFunnel, dealDetails, getClientProfile as mockClientProfile, leadSources, leads, pipelineDeals, pipelineKpis, proposalDraft, proposalTemplates, proposals, recentWins, renewals, slugify, topPerformers, wonVsTarget } from "@/lib/mock/crm";
 import { formatLKR } from "@/lib/utils";
 import type { ClientHealth } from "@/lib/mock/crm";
 
@@ -443,3 +443,65 @@ export async function getClientProfile(id: string) {
 }
 
 export type ClientProfile = NonNullable<Awaited<ReturnType<typeof getClientProfile>>>;
+
+
+// ---------------------------------------------------------------------------
+// Proposal builder
+// ---------------------------------------------------------------------------
+
+export type ProposalEditorDeal = { id: string; code: string; title: string; clientId: string; nextReference: string };
+
+type EditorLine = { description: string; type: "Service" | "Licence" | "Milestone"; qty: number; rate: number };
+
+export async function getProposalEditor(opts: { id?: string; dealId?: string }) {
+  const rows = (await getDocuments()).proposals;
+  const row = opts.id ? (rows.find((r) => r.id === opts.id!.toLowerCase()) ?? null) : null;
+  if (opts.id && !row) return null;
+
+  // Full line items exist only for the PR-2026-044 draft; other proposals get one summary line.
+  const isDraft = row?.code === proposalDraft.number;
+  const items: EditorLine[] = row
+    ? isDraft
+      ? proposalDraft.lines.map((l) => ({ description: l.description, type: l.type as EditorLine["type"], qty: l.qty, rate: l.rate }))
+      : [{ description: row.title, type: "Service", qty: 1, rate: row.value }]
+    : [];
+
+  // Next free proposal number, e.g. PR-2026-045.
+  const nextNo = Math.max(...proposals.map((p) => Number(p.code.slice(-3)))) + 1;
+  const fresh = `PR-2026-${String(nextNo).padStart(3, "0")}`;
+
+  const dealList = allDeals.filter((d) => d.stage !== "Won" || d.id === row?.dealId);
+  const deals: ProposalEditorDeal[] = dealList.map((d) => {
+    const mine = proposals.filter((p) => p.dealId === d.id);
+    const max = mine.reduce((m, p) => Math.max(m, Number(p.version.slice(1))), 0);
+    return { id: d.id, code: d.code, title: d.title, clientId: slugify(d.client), nextReference: max ? `${mine[0]!.code} | v${max + 1}` : `${fresh} | v1` };
+  });
+  const clientOptions: Option[] = [...new Map(dealList.map((d) => [slugify(d.client), d.client])).entries()].map(([id, name]) => ({ id, name }));
+
+  return {
+    proposal: row
+      ? {
+          id: row.id,
+          code: row.code,
+          version: Number(row.version.slice(1)),
+          status: row.status,
+          dealId: row.dealId,
+          title: row.title,
+          validUntil: toIsoDate(row.validUntil),
+          billingType: isDraft ? proposalDraft.billing : billingTypes[0]!,
+          discountPct: isDraft ? proposalDraft.discountPct : 0,
+          vatPct: isDraft ? proposalDraft.vatPct : 18,
+          paymentTerms: isDraft ? proposalDraft.paymentTerms : "",
+          preparedBy: row.owner,
+          total: row.value,
+        }
+      : null,
+    items,
+    versions: row ? [{ id: row.id, version: Number(row.version.slice(1)), status: row.status }] : [],
+    deals,
+    clients: clientOptions,
+    defaultDealId: row?.dealId ?? (opts.dealId && deals.some((d) => d.id === opts.dealId) ? opts.dealId : (deals[0]?.id ?? null)),
+  };
+}
+
+export type ProposalEditorData = NonNullable<Awaited<ReturnType<typeof getProposalEditor>>>;
