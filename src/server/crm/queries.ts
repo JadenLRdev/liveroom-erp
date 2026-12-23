@@ -1,4 +1,4 @@
-import { allDeals, clientKpis, clients, contracts, conversionFunnel, dealDetails, leadSources, leads, pipelineDeals, pipelineKpis, proposalTemplates, proposals, recentWins, renewals, slugify, topPerformers, wonVsTarget } from "@/lib/mock/crm";
+import { allDeals, clientKpis, clients, contracts, conversionFunnel, dealDetails, getClientProfile as mockClientProfile, leadSources, leads, pipelineDeals, pipelineKpis, proposalTemplates, proposals, recentWins, renewals, slugify, topPerformers, wonVsTarget } from "@/lib/mock/crm";
 import { formatLKR } from "@/lib/utils";
 import type { ClientHealth } from "@/lib/mock/crm";
 
@@ -403,3 +403,43 @@ export async function getOverview() {
     recentWins,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Client profile
+// ---------------------------------------------------------------------------
+
+export async function getClientProfile(id: string) {
+  const c = clients.find((x) => x.slug === id);
+  if (!c) return null;
+  // Mock profile: full data for Lanka Logistics, a simpler one for other clients.
+  const m = mockClientProfile(id);
+  return {
+    client: {
+      id: c.slug,
+      name: c.name,
+      legalName: m.legalName,
+      industry: c.industry,
+      city: c.city,
+      address: m.address,
+      contactName: c.contact,
+      contactEmail: m.contacts[0]?.email ?? "",
+      ownerId: c.owner as string | null, // mock: owner name doubles as the id
+      owner: c.owner,
+      since: m.since,
+      customerSince: Number(m.since) || null,
+      health: c.health,
+      phones: [] as string[],
+    },
+    badge: m.badge,
+    kpis: m.kpis,
+    deals: m.deals.map((d) => ({ ...d, stage: d.stage as Stage })),
+    dealOptions: allDeals.filter((d) => d.client === c.name).map((d) => ({ id: d.id, name: `${d.code} ${d.title}` })),
+    projects: m.projects,
+    invoices: m.invoices.map((i) => ({ id: i.href.split("/").pop()!, ...i })),
+    contacts: m.contacts.map((ct, i) => ({ id: i + 1, name: ct.name, role: ct.role, email: ct.email, phone: "" })),
+    // No interaction history in the mock data yet.
+    interactions: [] as { id: number; type: "Call" | "Email" | "Meeting" | "Note"; summary: string; date: string; user: string; dealCode: string | null; dealId: string | null }[],
+  };
+}
+
+export type ClientProfile = NonNullable<Awaited<ReturnType<typeof getClientProfile>>>;
