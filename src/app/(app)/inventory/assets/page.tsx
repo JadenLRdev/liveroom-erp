@@ -1,19 +1,20 @@
-import Link from "next/link";
-import { assets } from "../../../../lib/mock/inventory";
-import { AssetRegister } from "../../../../components/inventory/asset-register";
+import type { Metadata } from "next";
+import { AssetRegister } from "@/components/inventory/asset-register";
+import { PageHeader } from "@/components/ui/misc";
+import { assets } from "@/lib/mock/inventory";
 
-export const metadata = { title: "Asset register | LiveroomOne" };
+export const metadata: Metadata = { title: "Asset register" };
 
 export default function AssetsPage() {
   return (
     <>
-      <nav className="bg-slate-100 px-4 pt-6 font-sans sm:px-10">
-        <Link href="/inventory" className="mx-auto block max-w-6xl text-sm font-semibold text-blue-800 hover:underline">
-          ← Inventory overview
-        </Link>
-      </nav>
+      <PageHeader
+        breadcrumb="Inventory / Asset register"
+        backHref="/inventory"
+        title="Asset register"
+        subtitle="Sample data · Select a status to filter the register."
+      />
       <AssetRegister assets={assets} />
     </>
   );
 }
-
