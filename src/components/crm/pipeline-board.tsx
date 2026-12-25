@@ -71,7 +71,12 @@ export function PipelineBoard({
   const [winning, setWinning] = useState<BoardDeal | null>(null);
   const { node, flash, fail } = useFlash(3200);
 
-  useEffect(() => setDeals(initialDeals), [initialDeals]);
+  // Refresh the board when new deals arrive from the server (instead of an effect).
+  const [prevInitialDeals, setPrevInitialDeals] = useState(initialDeals);
+  if (initialDeals !== prevInitialDeals) {
+    setPrevInitialDeals(initialDeals);
+    setDeals(initialDeals);
+  }
 
   useEffect(() => {
     const open = (e: Event) => setNewDealStage((e as CustomEvent<Stage>).detail ?? "Lead");
@@ -388,12 +393,15 @@ function NewDealDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Apply the column the dialog was opened from (instead of an effect).
+  const [prevStage, setPrevStage] = useState<Stage | null>(null);
+  if (stage !== prevStage) {
+    setPrevStage(stage);
     if (stage) {
       setDealStage(stage === "Won" ? "Negotiation" : stage);
       setError(null);
     }
-  }, [stage]);
+  }
 
   const save = async () => {
     setBusy(true);
