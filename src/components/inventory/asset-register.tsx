@@ -8,12 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form";
 import { Cell2, Table, TD, TH, THead, TR } from "@/components/ui/table";
-import { assetStatusTone, type Asset, type AssetStatus } from "@/lib/mock/inventory";
+import { PageHeader } from "@/components/ui/misc";
+import { AssetActions } from "./asset-actions";
+import { useAssets } from "./asset-store";
+import { assetStatusTone, type AssetStatus } from "@/lib/mock/inventory";
 
 const statuses = Object.keys(assetStatusTone) as AssetStatus[];
 const allLocations = "All locations";
 
-export function AssetRegister({ assets }: { assets: Asset[] }) {
+export function AssetRegister() {
+  const { assets, unavailable } = useAssets();
   const [status, setStatus] = useState<AssetStatus | "All">("All");
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState(allLocations);
@@ -34,6 +38,11 @@ export function AssetRegister({ assets }: { assets: Asset[] }) {
   }
 
   return (
+    <>
+    <PageHeader title="Asset register" breadcrumb="Inventory / Asset register" backHref="/inventory"
+      subtitle="Sample data · Changes are saved in this browser only."
+      actions={<AssetActions onSaved={reset} />} />
+    {unavailable && <p role="alert">Local data unavailable. Showing sample assets only.</p>}
     <Card role="region" aria-label="Assets" className="min-w-0">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
         {(["All", ...statuses] as const).map(s => (
@@ -92,5 +101,6 @@ export function AssetRegister({ assets }: { assets: Asset[] }) {
         {rows.length ? `Showing ${rows.length} of ${assets.length} assets` : "No matching assets. Try clearing the filters."}
       </p>
     </Card>
+    </>
   );
 }
