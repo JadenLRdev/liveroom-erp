@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { StatusBadge } from "@/components/domain/status";
@@ -78,7 +79,7 @@ export function AssetRegister({ assets }: { assets: Asset[] }) {
         <tbody>
           {rows.map(a => (
             <TR key={a.id}>
-              <th scope="row" className="px-4 py-3"><Cell2 title={a.name} sub={a.tag} /></th>
+              <th scope="row" className="px-4 py-3"><Cell2 title={<Link href={`/inventory/assets/${a.id}`} className="text-primary hover:underline">{a.name}</Link>} sub={a.tag} /></th>
               <TD>{a.category}</TD>
               <TD>{a.location}</TD>
               <TD>{a.assignedTo ?? "Unassigned"}</TD>

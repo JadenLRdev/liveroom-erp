@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, Box, CalendarClock, Gauge, Wallet } from "lucide-react";
 import { chartColors, DonutChart } from "@/components/charts";
@@ -16,7 +17,7 @@ const palette = [chartColors.blue, chartColors.orange, chartColors.dark, chartCo
 const number = new Intl.NumberFormat("en-US");
 const percent = (part: number, total: number) => total ? Math.round(part * 100 / total) : 0;
 
-type QueueItem = { name: string; detail: string; state: string; tone: Tone };
+type QueueItem = { href: string; name: string; detail: string; state: string; tone: Tone };
 
 function Queue({ title, rows }: { title: string; rows: QueueItem[] }) {
   return (
@@ -24,10 +25,10 @@ function Queue({ title, rows }: { title: string; rows: QueueItem[] }) {
       <CardHeader title={title} action={<Badge dot={false}>{rows.length}</Badge>} />
       {rows.length === 0 && <p className="text-sm text-muted">No pending items</p>}
       <ul className="divide-y divide-line">
-        {rows.map(({ name, detail, state, tone }) => (
+        {rows.map(({ name, detail, state, tone, href }) => (
           <li key={name + detail} className="flex items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
             <div className="min-w-0 text-sm font-medium text-ink">
-              {name}
+              <Link href={href} className="text-primary hover:underline">{name}</Link>
               <p className="mt-1 text-xs text-muted">{detail}</p>
             </div>
             <Badge tone={tone}>{state}</Badge>
@@ -60,17 +61,21 @@ export default function InventoryPage() {
         title="Inventory overview"
         subtitle="Sample data · Dates and renewal windows reflect the demo schedule."
         actions={
-          <Button href="/inventory/assets" variant="primary" iconRight={ArrowRight}>
-            Open asset register
-          </Button>
+          <>
+            <Button href="/inventory/licenses">Software licenses</Button>
+            <Button href="/inventory/procurement">Procurement</Button>
+            <Button href="/inventory/assets" variant="primary" iconRight={ArrowRight}>
+              Open asset register
+            </Button>
+          </>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <KpiCard label="Total assets" value={assets.length} icon={Box} note="Including retired equipment" />
         <KpiCard label="Book value" value={`LKR ${number.format(book)}`} icon={Wallet} note="After depreciation" />
         <KpiCard label="Utilization" value={`${percent(inUse, assets.length)}%`} icon={Gauge}
           note={`${inUse} of ${assets.length} assets in use`} />
-        <KpiCard label="Licences due" value={soon.length} icon={CalendarClock} note="Within 30 days" />
+        <KpiCard label="Licenses due" value={soon.length} icon={CalendarClock} note="Within 30 days" />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
@@ -101,15 +106,15 @@ export default function InventoryPage() {
           </div>
         </Card>
       </div>
-      <div className="grid items-start gap-5 xl:grid-cols-3">
+      <div className="grid items-start gap-5 2xl:grid-cols-3">
         <Queue title="Procurement in progress" rows={open.map(r => ({
-          name: r.title, detail: r.code, state: r.status, tone: procurementStatusTone[r.status],
+          href: `/inventory/procurement/${r.id}`, name: r.title, detail: r.code, state: r.status, tone: procurementStatusTone[r.status],
         }))} />
         <Queue title="Upcoming renewals" rows={soon.map(l => ({
-          name: l.product, detail: l.renews, state: `${l.daysToRenewal} days`, tone: renewalTone(l.daysToRenewal),
+          href: "/inventory/licenses", name: l.product, detail: l.renews, state: `${l.daysToRenewal} days`, tone: renewalTone(l.daysToRenewal),
         }))} />
         <Queue title="Maintenance schedule" rows={maintenanceDue.map(m => ({
-          name: m.name, detail: m.sub, state: m.due, tone: m.tone,
+          href: m.href, name: m.name, detail: m.sub, state: m.due, tone: m.tone,
         }))} />
       </div>
     </>

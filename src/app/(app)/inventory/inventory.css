@@ -1,0 +1,40 @@
+.inventory-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inventory-workspace :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.inventory-workspace :is(input, select) { min-width: 0; }
+
+/* Keep the fixed desktop navigation reachable on narrow Inventory screens. */
+@media (max-width: 63.99rem) {
+  body > div:has(main .inventory-workspace) { flex-direction: column; }
+  body > div:has(main .inventory-workspace) > aside {
+    position: static;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    padding: .75rem;
+    overflow-x: auto;
+    gap: .75rem;
+  }
+  body > div:has(main .inventory-workspace) > aside > :not(nav, a:first-child) { display: none; }
+  body > div:has(main .inventory-workspace) > aside > a:first-child { padding: 0; }
+  body > div:has(main .inventory-workspace) > aside :is(nav, nav div) { flex-direction: row; align-items: center; }
+  body > div:has(main .inventory-workspace) > aside * { white-space: nowrap; flex-shrink: 0; }
+  main:has(.inventory-workspace) { padding: 1rem; }
+  header:has(+ main .inventory-workspace) { padding: 0 1rem; gap: .75rem; }
+  header:has(+ main .inventory-workspace) > label { min-width: 0; }
+}
+@media (max-width: 42rem) {
+  header:has(+ main .inventory-workspace) > label { display: none; }
+  header:has(+ main .inventory-workspace) > div { flex-wrap: wrap; gap: .5rem; }
+  header:has(+ main .inventory-workspace) { height: auto; padding-block: .5rem; }
+  .inventory-workspace :is(input, select) { font-size: 1rem; }
+}
