@@ -3,7 +3,7 @@ import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "LiveroomOne ERP", template: "%s | LiveroomOne" },
+  title: { default: "Liveroom ERP", template: "%s | Liveroom" },
   description: "Run finance, sales, projects and assets from one connected platform.",
 };
 
