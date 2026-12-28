@@ -1,5 +1,6 @@
 "use client";
 
+import { receivedAssets, useProcurement } from "./procurement-store";
 import { useMemo, useSyncExternalStore } from "react";
 import { assets as samples, type Asset as BaseAsset } from "@/lib/mock/inventory";
 
@@ -34,23 +35,24 @@ function read(raw: string): Asset[] {
   return data;
 }
 
-function merge(local: Asset[]): Asset[] {
+function merge(local: Asset[], received: Asset[]): Asset[] {
   const ids = new Set(local.map(a => a.id));
-  return [...local, ...samples.filter(a => !ids.has(a.id))];
+  return [...local, ...received.filter(a => !ids.has(a.id)), ...samples.filter(a => !ids.has(a.id))];
 }
 
 export function useAssets() {
+  const { received, unavailable, ready } = useProcurement();
   const raw = useSyncExternalStore(subscribe, snapshot, () => null);
   return useMemo(() => {
-    try { return { assets: merge(read(raw ?? "[]")), ready: raw !== null, unavailable: false }; }
-    catch { return { assets: merge([]), ready: true, unavailable: true }; }
-  }, [raw]);
+    try { return { assets: merge(read(raw ?? "[]"), received), ready: ready && raw !== null, unavailable }; }
+    catch { return { assets: merge([], received), ready: true, unavailable: true }; }
+  }, [raw, received, ready, unavailable]);
 }
 
 export function saveAsset(next: Asset, original?: Asset) {
   try {
     const local = read(snapshot());
-    const all = merge(local);
+    const all = merge(local, receivedAssets());
     const current = all.find(a => a.id === next.id);
     if (JSON.stringify(original) !== JSON.stringify(current)) {
       return "This record changed. Close the form and try again.";

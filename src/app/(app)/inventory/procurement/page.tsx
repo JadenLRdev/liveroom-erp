@@ -7,7 +7,7 @@ export default function ProcurementPage() {
   return (
     <>
       <PageHeader title="Procurement" breadcrumb="Inventory / Procurement" backHref="/inventory"
-        subtitle="Sample requests · Open a request to review its costs, approvals and delivery." />
+        subtitle="Browser demo · Approvals and orders stay in this browser. No orders are sent." />
       <Procurement />
     </>
   );

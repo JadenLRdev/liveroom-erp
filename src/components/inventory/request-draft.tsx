@@ -1,91 +1,103 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form";
 import { formatLKR } from "@/lib/utils";
 
+import { useRouter } from "next/navigation";
+import { recordOrder, type Order } from "./procurement-store";
+
 const storageKey = "inventory:request-draft:v1";
 const empty = { item: "", vendor: "", qty: "1", cost: "" };
 
-function subscribe(refresh: () => void) {
-  window.addEventListener("storage", refresh);
-  window.addEventListener(storageKey, refresh);
-  return () => {
-    window.removeEventListener("storage", refresh);
-    window.removeEventListener(storageKey, refresh);
-  };
-}
-
-function snapshot() {
-  try { return localStorage.getItem(storageKey); }
-  catch { return null; }
-}
-
-function readDraft(raw: string | null): typeof empty | null {
-  if (!raw) return null;
+function legacyDraft() {
   try {
-    const data = JSON.parse(raw);
-    return Object.keys(empty).every(k => typeof data[k] === "string") ? data : null;
-  } catch { return null; }
+    const draft = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    if (draft && Object.keys(empty).every(k => typeof draft[k] === "string")) return draft as typeof empty;
+  } catch { /* Ignore an unreadable legacy draft. */ }
+  return empty;
 }
 
-export function RequestDraft() {
-  const saved = readDraft(useSyncExternalStore(subscribe, snapshot, () => null));
-  const [draft, setDraft] = useState<typeof empty | null>(null);
-  const [message, setMessage] = useState("");
-  function save(value: typeof empty | null) {
-    try {
-      if (value) localStorage.setItem(storageKey, JSON.stringify(value));
-      else localStorage.removeItem(storageKey);
-      window.dispatchEvent(new Event(storageKey));
-      setMessage(value ? "Saved on this browser. No request was submitted." : "Draft removed.");
-      setDraft(null);
-    } catch {
-      setMessage("Browser storage is unavailable. Changes could not be saved.");
+export function RequestDraft({ order }: { order?: Order }) {
+  const [initial] = useState(() => order ? empty : legacyDraft());
+  const [editing, setEditing] = useState(false);
+  if (!editing) return <Button variant="primary" onClick={() => setEditing(true)}>
+    {order ? "Edit request" : initial !== empty ? "Continue saved draft" : "New request"}
+  </Button>;
+  return <DraftForm order={order} initial={initial} close={() => setEditing(false)} />;
+}
+
+function DraftForm({ order, initial, close }: {
+  order?: Order;
+  initial: typeof empty;
+  close: () => void;
+}) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [lines, setLines] = useState(() => order?.lineItems.map(l => ({
+    item: l.item, spec: l.spec, qty: String(l.qty), cost: String(l.unitPrice),
+  })) ?? [{ ...initial, spec: "" }]);
+  const lineItems = lines.map(l => ({
+    item: l.item.trim(), spec: l.spec.trim(), qty: Number(l.qty), unitPrice: Number(l.cost),
+  }));
+  const amount = lineItems.reduce((sum, l) => sum + l.qty * l.unitPrice, 0);
+
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const field = (name: string) => String(data.get(name) ?? "").trim();
+    const title = field("title"), vendor = field("vendor"), requestedBy = field("requestedBy");
+    const department = field("department");
+    if (!title || !vendor || !requestedBy || !department || lineItems.some(l => !l.item))
+      return setError("Fill in all required fields without blank names.");
+    if (!Number.isSafeInteger(amount)) return setError("Check quantities and whole rupee prices.");
+    const suffix = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).toUpperCase();
+    const next: Order = {
+      id: "local-" + suffix, code: "PR-" + suffix, requestedOn: new Date().toLocaleDateString("en-GB"),
+      budgetLine: "", costCentre: "", expectedDelivery: "", paymentTerms: "", approvals: [],
+      ...order, status: "Draft", title, vendor, requestedBy, department, lineItems, amount,
+      po: "", receipt: "Pending", budget: undefined, expense: undefined, payments: undefined,
+    };
+    const message = recordOrder(next, order, order ? "Edited draft" : "Created draft", requestedBy);
+    if (message) return setError(message);
+    if (initial !== empty) {
+      try { localStorage.removeItem(storageKey); } catch { /* Draft already saved. */ }
     }
+    close();
+    if (!order) router.push("/inventory/procurement/" + next.id);
   }
 
-  return (
-    <Card>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-bold">{saved ? "Draft · " + saved.item : "Purchase request draft"}</h2>
-          <p className="text-sm text-ink-2">
-            {saved ? saved.vendor + " · " + formatLKR(Number(saved.qty) * Number(saved.cost), { decimals: 2 }) : "One local draft, visible only in this browser."}
-          </p>
-        </div>
-        {!draft && <Button variant="primary" onClick={() => { setDraft(saved ?? empty); setMessage(""); }}>
-          {saved ? "Edit draft" : "New draft"}
-        </Button>}
+  return <Card>
+    <form onSubmit={save} className="space-y-4">
+      <h2 className="font-semibold">{order ? "Edit request" : "New purchase request"}</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Request title"><Input required maxLength={100} name="title" defaultValue={order?.title ?? initial.item} /></Field>
+        <Field label="Vendor"><Input required maxLength={80} name="vendor" defaultValue={order?.vendor ?? initial.vendor} /></Field>
+        <Field label="Requested by"><Input required maxLength={70} name="requestedBy" defaultValue={order?.requestedBy} /></Field>
+        <Field label="Department"><Input required maxLength={70} name="department" defaultValue={order?.department} /></Field>
       </div>
-      {draft && (
-        <form className="space-y-4" onSubmit={e => {
-          e.preventDefault();
-          save({ ...draft, item: draft.item.trim(), vendor: draft.vendor.trim() });
-        }}>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Item"><Input required pattern=".*\S.*" maxLength={100} value={draft.item}
-              onChange={e => setDraft({ ...draft, item: e.target.value })} /></Field>
-            <Field label="Vendor"><Input required pattern=".*\S.*" maxLength={100} value={draft.vendor}
-              onChange={e => setDraft({ ...draft, vendor: e.target.value })} /></Field>
-            <Field label="Quantity"><Input type="number" required min={1} max={100000} value={draft.qty}
-              onChange={e => setDraft({ ...draft, qty: e.target.value })} /></Field>
-            <Field label="Unit price (LKR)"><Input type="number" required min="0.01" max={1000000000} step="0.01" value={draft.cost}
-              onChange={e => setDraft({ ...draft, cost: e.target.value })} /></Field>
-          </div>
-          <p className="text-sm font-semibold">Estimated total · {formatLKR(Number(draft.qty) * Number(draft.cost), { decimals: 2 })}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary">Save draft</Button>
-            <Button onClick={() => setDraft(null)}>Cancel</Button>
-            {saved && <Button variant="ghost" onClick={() => {
-              if (window.confirm("Delete the saved draft from this browser?")) save(null);
-            }}>Delete draft</Button>}
-          </div>
-        </form>
-      )}
-      {message && <p role="status" className="text-sm text-ink-2">{message}</p>}
-    </Card>
-  );
+      {lines.map((line, i) => {
+        const change = (key: string, value: string) =>
+          setLines(lines.map((l, j) => i === j ? { ...l, [key]: value } : l));
+        return <fieldset key={i} className="grid min-w-0 gap-3 border-t border-line pt-3 sm:grid-cols-2">
+          <legend className="text-sm font-semibold">Line {i + 1}</legend>
+          <Field label="Item"><Input required maxLength={80} value={line.item} onChange={e => change("item", e.target.value)} /></Field>
+          <Field label="Specification (optional)"><Input maxLength={120} value={line.spec} onChange={e => change("spec", e.target.value)} /></Field>
+          <Field label="Quantity"><Input type="number" min={1} max={1000} required value={line.qty} onChange={e => change("qty", e.target.value)} /></Field>
+          <Field label="Unit price (LKR)"><Input type="number" min={1} max={999999999} required value={line.cost} onChange={e => change("cost", e.target.value)} /></Field>
+          <span>{formatLKR(Number(line.qty) * Number(line.cost))}</span>
+          {lines.length > 1 && <Button onClick={() => setLines(lines.filter((_, j) => i !== j))}>Remove line {i + 1}</Button>}
+        </fieldset>;
+      })}
+      <Button onClick={() => setLines([...lines, { ...empty, spec: "" }])}>Add line</Button>
+      <p className="font-semibold">Total · {formatLKR(amount)}</p>
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary">Save draft</Button>
+        <Button onClick={close}>Cancel</Button>
+      </div>
+    </form>
+  </Card>;
 }

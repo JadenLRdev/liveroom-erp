@@ -1,5 +1,6 @@
 "use client";
 
+import { useProcurement, tones } from "./procurement-store";
 import Link from "next/link";
 import { useLicenses, renewalLabel } from "./license-store";
 import { useAssets } from "./asset-store";
@@ -10,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { KpiCard, LegendDot, PageHeader, Progress } from "@/components/ui/misc";
 import {
-  assetCategories, maintenanceDue, procurementRequests,
-  procurementStatusTone, renewalTone,
+  assetCategories, maintenanceDue,
+  renewalTone,
 } from "@/lib/mock/inventory";
 
 
@@ -62,7 +63,8 @@ export function InventoryOverview() {
   }
   const inUse = assets.filter(a => a.status === "In use").length;
   const book = assets.reduce((sum, a) => sum + a.bookValue, 0);
-  const open = procurementRequests.filter(r => r.status !== "Received" && r.status !== "Rejected");
+  const { orders } = useProcurement();
+  const open = orders.filter(r => !r.archived && r.status !== "Draft" && r.status !== "Received" && r.status !== "Rejected");
   const { due: soon, expired } = useLicenses();
   const groups = assetCategories.map((name, i) => {
     const items = assets.filter(a => a.category === name);
@@ -127,7 +129,7 @@ export function InventoryOverview() {
       </div>
       <div className="grid items-start gap-5 2xl:grid-cols-3">
         <Queue title="Procurement in progress" rows={open.map(r => ({
-          href: `/inventory/procurement/${r.id}`, name: r.title, detail: r.code, state: r.status, tone: procurementStatusTone[r.status],
+          href: `/inventory/procurement/${r.id}`, name: r.title, detail: r.code, state: r.status, tone: tones[r.status],
         }))} />
         <Queue title="Renewal reminders" rows={[...expired, ...soon].map(l => ({
           href: "/inventory/licenses", name: l.record.product, detail: l.record.vendor + " · " + l.record.renews, state: renewalLabel(l.daysToRenewal), tone: renewalTone(l.daysToRenewal),

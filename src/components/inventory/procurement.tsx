@@ -7,22 +7,23 @@ import { StatusBadge } from "@/components/domain/status";
 import { Card, CardHeader } from "@/components/ui/card";
 import { KpiCard } from "@/components/ui/misc";
 import { Cell2, Table, TD, TH, THead, TR } from "@/components/ui/table";
-import { procurementRequests, procurementStatusTone } from "@/lib/mock/inventory";
+import { useProcurement, tones } from "./procurement-store";
 import { formatLKR } from "@/lib/utils";
 import { Filters } from "./filters";
 import { RequestDraft } from "./request-draft";
 
-const active = procurementRequests.filter(r => !r.archived);
-const awaiting = active.filter(r => r.status === "Finance approval");
-const ordered = active.filter(r => r.status === "PO issued");
-const options = ["All statuses", ...Object.keys(procurementStatusTone)];
+const options = ["All statuses", ...Object.keys(tones)];
 
 export function Procurement() {
+  const { orders, unavailable, ready } = useProcurement();
+  const active = orders.filter(r => !r.archived);
+  const awaiting = active.filter(r => r.status === "Finance approval");
+  const ordered = active.filter(r => r.status === "PO issued");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(options[0]);
   const [archived, setArchived] = useState(false);
   const term = query.trim().toLowerCase();
-  const rows = procurementRequests.filter(r =>
+  const rows = orders.filter(r =>
     (archived || !r.archived) && (status === options[0] || r.status === status) &&
     [r.title, r.code, r.vendor, r.requestedBy, r.po].some(value => value.toLowerCase().includes(term))
   );
@@ -35,7 +36,7 @@ export function Procurement() {
         <KpiCard icon={Truck} label="Awaiting delivery" value={ordered.length}
           note={formatLKR(ordered.reduce((sum, r) => sum + r.amount, 0))} />
       </div>
-      <RequestDraft />
+      {unavailable ? <p role="alert">Storage unavailable. Showing sample requests only.</p> : ready && <RequestDraft />}
       <Card>
         <CardHeader title="Purchase requests" action={
           <label className="flex items-center gap-2 text-sm">
@@ -55,7 +56,7 @@ export function Procurement() {
                     sub={r.code + " · " + r.vendor + (r.archived ? " · Archived" : "")} />
                 </th>
                 <TD><Cell2 title={r.requestedBy} sub={r.requestedOn} /></TD>
-                <TD><StatusBadge status={r.status} tone={procurementStatusTone[r.status]} /></TD>
+                <TD><StatusBadge status={r.status} tone={tones[r.status]} /></TD>
                 <TD align="right">{formatLKR(r.amount)}</TD>
               </TR>
             ))}

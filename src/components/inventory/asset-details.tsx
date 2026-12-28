@@ -1,5 +1,6 @@
 "use client";
 
+import { useProcurement } from "./procurement-store";
 import Link from "next/link";
 import { AssetLifecycle } from "./asset-lifecycle";
 import { AssetActions } from "./asset-actions";
@@ -9,18 +10,19 @@ import { StatusBadge } from "@/components/domain/status";
 import { Facts } from "@/components/inventory/records";
 import { Card, CardHeader } from "@/components/ui/card";
 import { LegendDot, PageHeader } from "@/components/ui/misc";
-import { assetStatusTone, procurementRequests } from "@/lib/mock/inventory";
+import { assetStatusTone } from "@/lib/mock/inventory";
 import { formatLKR } from "@/lib/utils";
 
 export function AssetDetails({ id }: { id: string }) {
   const { assets, ready, unavailable } = useAssets();
+  const { orders } = useProcurement();
   const asset = assets.find(a => a.id === id);
   if (!asset && !ready) return <p role="status">Loading asset…</p>;
   if (!asset) return (
     <PageHeader title="Asset unavailable" breadcrumb="Inventory / Asset register"
       subtitle="This record is not available in this browser." backHref="/inventory/assets" />
   );
-  const request = procurementRequests.find(r => r.id === asset.po.requestId);
+  const request = orders.find(r => r.id === asset.po.requestId);
   const series = [
     { key: "book", label: "Book value", color: chartColors.blue },
     { key: "market", label: "Market estimate", color: chartColors.orange, dashed: true },
