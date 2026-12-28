@@ -1,7 +1,8 @@
-import { InventoryOverview } from "@/components/inventory/inventory-overview";
+import type { Metadata } from "next";
+import View from "@/components/inventory/overview-view";
 
-export const metadata = { title: "Inventory overview" };
+export const metadata: Metadata = { title: "Inventory & Assets" };
 
-export default function InventoryPage() {
-  return <InventoryOverview />;
+export default function Page() {
+  return <View />;
 }

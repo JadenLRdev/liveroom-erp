@@ -38,3 +38,13 @@
   header:has(+ main .inventory-workspace) { height: auto; padding-block: .5rem; }
   .inventory-workspace :is(input, select) { font-size: 1rem; }
 }
+
+.inventory-workspace :is(.grid, .flex) > :is(div, section, article) { min-width: 0; }
+
+@media print {
+  body:has(dialog[open] .inventory-label) :not(.inventory-label, .inventory-label *, :has(.inventory-label)) {
+    display: none !important;
+  }
+  dialog[open]:has(.inventory-label) { position: fixed; inset: 0 auto auto 0; margin: 0; }
+  dialog:has(.inventory-label)::backdrop { background: transparent; }
+}

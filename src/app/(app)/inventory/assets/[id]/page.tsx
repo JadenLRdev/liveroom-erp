@@ -1,12 +1,13 @@
+import type { Metadata } from "next";
+import View from "@/components/inventory/equipment-details";
 import { notFound } from "next/navigation";
-import { AssetDetails } from "@/components/inventory/asset-details";
 import { assets } from "@/lib/mock/inventory";
 
-export const metadata = { title: "Asset details" };
 export const generateStaticParams = () => assets.map(({ id }) => ({ id }));
+export const metadata: Metadata = { title: "Asset Detail" };
 
-export default async function AssetPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AssetDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!id.startsWith("local-") && !assets.some(a => a.id === id)) notFound();
-  return <AssetDetails id={id} />;
+  return <View id={id} />;
 }

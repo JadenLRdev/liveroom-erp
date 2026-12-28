@@ -1,117 +1,136 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { Search } from "lucide-react";
-import { StatusBadge } from "@/components/domain/status";
-import { Button } from "@/components/ui/button";
+import { Building2, Filter, Search } from "lucide-react";
+import { AssetStatusBadge, categoryIcons } from "@/components/inventory/shared";
 import { Card } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form";
-import { Cell2, Table, TD, TH, THead, TR } from "@/components/ui/table";
-import { PageHeader } from "@/components/ui/misc";
-import { AssetActions } from "./asset-actions";
-import { useAssets } from "./asset-store";
-import { assetStatusTone, type AssetStatus } from "@/lib/mock/inventory";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Tabs } from "@/components/ui/interactive";
+import { Avatar, IconTile } from "@/components/ui/misc";
+import { Cell2, TD, TH, THead, Table } from "@/components/ui/table";
+import { formatNumber } from "@/lib/utils";
+import { assetCategories, assetLocations, assets as sample, type Asset, type AssetStatus } from "@/lib/mock/inventory";
 
-const statuses = Object.keys(assetStatusTone) as AssetStatus[];
-const allLocations = "All locations";
+const ALL_CATEGORIES = "Category: All";
+const ALL_LOCATIONS = "Location: All";
 
-export function AssetRegister() {
-  const { assets: records, unavailable } = useAssets();
-  const [archived, setArchived] = useState(false);
-  const assets = records.filter(a => Boolean(a.archived) === archived);
-  const [status, setStatus] = useState<AssetStatus | "All">("All");
+const baseline: { label: string; value: "all" | AssetStatus; count: number }[] = [
+  { label: "All assets", value: "all", count: 842 },
+  { label: "In use", value: "In use", count: 724 },
+  { label: "Available", value: "Available", count: 81 },
+  { label: "Maintenance", value: "Maintenance", count: 7 },
+  { label: "Retired", value: "Retired", count: 30 },
+];
+
+export function AssetRegister({ aside, added }: { aside: React.ReactNode; added: Asset[] }) {
+  const assets = [...added, ...sample];
+  const statusTabs = baseline.map(t => ({
+    ...t, count: t.count + added.filter(a => t.value === "all" || t.value === a.status).length,
+  }));
+  const router = useRouter();
+  const [status, setStatus] = useState<string>("all");
   const [query, setQuery] = useState("");
-  const [location, setLocation] = useState(allLocations);
-  const locations = Array.from(new Set(assets.map(a => a.location))).sort();
-  const term = query.trim().toLowerCase();
-  const rows = assets.filter(a =>
-    (status === "All" || a.status === status) &&
-    (location === allLocations || a.location === location) &&
-    [a.tag, a.name, a.serial, a.assignedTo, a.category].some(
-      value => value?.toLowerCase().includes(term)
-    )
-  );
+  const [category, setCategory] = useState(ALL_CATEGORIES);
+  const [location, setLocation] = useState(ALL_LOCATIONS);
 
-  function reset() {
-    setStatus("All");
-    setQuery("");
-    setLocation(allLocations);
-  }
+  const q = query.trim().toLowerCase();
+  const rows = assets.filter(
+    (a) =>
+      (status === "all" || a.status === status) &&
+      (category === ALL_CATEGORIES || a.category === category) &&
+      (location === ALL_LOCATIONS || a.location === location || a.locationDetail.startsWith(location)) &&
+      (!q || [a.tag, a.name, a.model, a.assignedTo ?? ""].some((v) => v.toLowerCase().includes(q))),
+  );
+  const total = statusTabs.find((t) => t.value === status)?.count ?? 842;
 
   return (
     <>
-    <PageHeader title="Asset register" breadcrumb="Inventory / Asset register" backHref="/inventory"
-      subtitle="Sample data · Changes are saved in this browser only."
-      actions={<AssetActions onSaved={() => { reset(); setArchived(false); }} />} />
-    {unavailable && <p role="alert">Local data unavailable. Showing sample assets only.</p>}
-    <Card role="region" aria-label="Assets" className="min-w-0">
-      <div role="group" aria-label="Register view" className="flex flex-wrap gap-2 border-b border-line pb-3">
-        {[false, true].map(view => (
-          <Button key={String(view)} aria-pressed={view === archived}
-            variant={view === archived ? "soft" : "ghost"}
-            onClick={() => { setArchived(view); reset(); }}>
-            {view ? "Archived" : "Register"} ({records.filter(a => Boolean(a.archived) === view).length})
-          </Button>
-        ))}
+      <div className="overflow-x-auto"><Tabs items={statusTabs} value={status} onChange={setStatus} /></div>
+
+      <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_320px] items-start gap-5">
+        <Card className="gap-3.5 p-[17px]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Input aria-label="Search records"
+              icon={Search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by tag, model or person"
+              className="h-9 w-[250px] bg-subtle text-[13px] focus:bg-surface"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                icon={Filter}
+                aria-label="Category" value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                options={[ALL_CATEGORIES, ...assetCategories]}
+                className="h-[34px] w-auto text-[13px] font-semibold"
+              />
+              <Select
+                icon={Building2}
+                aria-label="Location" value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                options={[ALL_LOCATIONS, ...assetLocations]}
+                className="h-[34px] w-auto text-[13px] font-semibold"
+              />
+            </div>
+          </div>
+
+          <Table>
+            <THead>
+              <TH>Asset tag</TH>
+              <TH>Asset</TH>
+              <TH>Assigned to</TH>
+              <TH align="right">Value (LKR)</TH>
+              <TH>Status</TH>
+            </THead>
+            <tbody>
+              {rows.map((a) => (
+                <tr key={a.id} className="cursor-pointer border-b border-line hover:bg-subtle"
+                  onClick={e => { if (!(e.target as Element).closest("a")) router.push("/inventory/assets/" + a.id); }}>
+                  <TD className="font-semibold text-primary"><Link href={"/inventory/assets/" + a.id}>{a.tag}</Link></TD>
+                  <TD>
+                    <div className="flex items-center gap-2.5">
+                      <IconTile icon={categoryIcons[a.category]} size={32} />
+                      <Cell2 title={a.name} sub={`${a.category} | ${a.location}`} />
+                    </div>
+                  </TD>
+                  <TD>
+                    {a.assignedTo ? (
+                      <span className="flex items-center gap-2 font-semibold text-ink">
+                        <Avatar name={a.assignedTo} size={26} />
+                        {a.assignedTo}
+                      </span>
+                    ) : (
+                      <span className="text-muted">Unassigned</span>
+                    )}
+                  </TD>
+                  <TD align="right" className="font-semibold text-ink tabular-nums">
+                    {formatNumber(a.value)}
+                  </TD>
+                  <TD>
+                    <AssetStatusBadge status={a.status} />
+                  </TD>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-[13px] text-muted">
+                    No assets match these filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </Table>
+
+          <p className="text-xs font-medium text-muted">
+            Showing {rows.length} of {formatNumber(total)} assets
+          </p>
+        </Card>
+
+        <div className="flex flex-col gap-4">{aside}</div>
       </div>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
-        {(["All", ...statuses] as const).map(s => (
-          <Button
-            key={s}
-            size="sm"
-            variant={status === s ? "primary" : "secondary"}
-            aria-pressed={status === s}
-            onClick={() => setStatus(s)}
-          >
-            {s === "All" ? "All assets" : s}
-            <span className="tabular-nums">
-              {s === "All" ? assets.length : assets.filter(a => a.status === s).length}
-            </span>
-          </Button>
-        ))}
-      </div>
-      <div className="grid items-center gap-3 md:grid-cols-[1fr_auto_auto]">
-        <Input
-          icon={Search}
-          type="search"
-          aria-label="Search assets"
-          placeholder="Search by tag, name, serial, owner or category"
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-        />
-        <Select
-          aria-label="Location"
-          options={[allLocations, ...locations]}
-          value={location}
-          onChange={e => setLocation(e.target.value)}
-        />
-        <Button onClick={reset}>Clear filters</Button>
-      </div>
-      <Table>
-        <THead>
-          <TH>Asset</TH>
-          <TH>Category</TH>
-          <TH>Location</TH>
-          <TH>Assigned to</TH>
-          <TH>Status</TH>
-        </THead>
-        <tbody>
-          {rows.map(a => (
-            <TR key={a.id}>
-              <th scope="row" className="px-4 py-3"><Cell2 title={<Link href={`/inventory/assets/${a.id}`} className="text-primary hover:underline">{a.name}</Link>} sub={a.tag} /></th>
-              <TD>{a.category}</TD>
-              <TD>{a.location}</TD>
-              <TD>{a.assignedTo ?? "Unassigned"}</TD>
-              <TD><StatusBadge status={a.status} tone={assetStatusTone[a.status]} /></TD>
-            </TR>
-          ))}
-        </tbody>
-      </Table>
-      <p role="status" className="text-sm text-muted">
-        {rows.length ? `Showing ${rows.length} of ${assets.length} assets` : archived && !assets.length ? "No archived assets." : "No matching assets. Try clearing the filters."}
-      </p>
-    </Card>
     </>
   );
 }

@@ -1,7 +1,8 @@
-import { LicenseRegister } from "@/components/inventory/license-register";
+import type { Metadata } from "next";
+import View from "@/components/inventory/licenses-view";
 
-export const metadata = { title: "Software licenses" };
+export const metadata: Metadata = { title: "Software Licenses" };
 
-export default function LicensesPage() {
-  return <LicenseRegister />;
+export default function Page() {
+  return <View />;
 }
