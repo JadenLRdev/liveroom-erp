@@ -41,7 +41,24 @@ function Queue({ title, rows }: { title: string; rows: QueueItem[] }) {
 }
 
 export function InventoryOverview() {
-  const { assets } = useAssets();
+  const { assets: records } = useAssets();
+  const assets = records.filter(a => !a.archived);
+  const scheduled: QueueItem[] = [];
+  for (const asset of assets) {
+    if (!asset.service) continue;
+    scheduled.push({
+      href: `/inventory/assets/${asset.id}`, name: asset.name,
+      detail: asset.tag + " · " + asset.service.task,
+      state: asset.status === "Maintenance" ? "In service" : asset.service.date,
+      tone: asset.status === "Maintenance" ? "warning" : "info",
+    });
+  }
+  scheduled.sort((a, b) => a.state.localeCompare(b.state));
+  for (const m of maintenanceDue) {
+    const asset = assets.find(a => m.href === `/inventory/assets/${a.id}`);
+    if (m.href !== "/inventory/assets" && (!asset || asset.status === "Retired" || asset.service !== undefined)) continue;
+    scheduled.push({ href: m.href, name: asset?.name ?? m.name, detail: m.sub, state: m.due, tone: m.tone });
+  }
   const inUse = assets.filter(a => a.status === "In use").length;
   const book = assets.reduce((sum, a) => sum + a.bookValue, 0);
   const open = procurementRequests.filter(r => r.status !== "Received" && r.status !== "Rejected");
@@ -115,9 +132,7 @@ export function InventoryOverview() {
         <Queue title="Upcoming renewals" rows={soon.map(l => ({
           href: "/inventory/licenses", name: l.product, detail: l.renews, state: `${l.daysToRenewal} days`, tone: renewalTone(l.daysToRenewal),
         }))} />
-        <Queue title="Maintenance schedule" rows={maintenanceDue.map(m => ({
-          href: m.href, name: assets.find(a => m.href === `/inventory/assets/${a.id}`)?.name ?? m.name, detail: m.sub, state: m.due, tone: m.tone,
-        }))} />
+        <Queue title="Maintenance schedule" rows={scheduled} />
       </div>
     </>
   );

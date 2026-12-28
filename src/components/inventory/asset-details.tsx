@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { AssetLifecycle } from "./asset-lifecycle";
 import { AssetActions } from "./asset-actions";
 import { useAssets } from "./asset-store";
 import { chartColors, SimpleLineChart } from "@/components/charts";
@@ -28,9 +29,10 @@ export function AssetDetails({ id }: { id: string }) {
     <>
       <PageHeader breadcrumb="Inventory / Asset register" backHref="/inventory/assets"
         title={asset.name} subtitle={asset.tag + " · " + asset.category}
-        actions={<AssetActions asset={asset} />}
-        badge={<StatusBadge status={asset.status} tone={assetStatusTone[asset.status]} />} />
+        actions={!asset.archived && !unavailable && <AssetActions asset={asset} />}
+        badge={asset.archived ? <StatusBadge status="Archived" /> : <StatusBadge status={asset.status} tone={assetStatusTone[asset.status]} />} />
       {unavailable && <p role="alert">Local data unavailable. Showing sample assets only.</p>}
+      {!unavailable && <AssetLifecycle asset={asset} />}
       <div className="grid gap-5 lg:grid-cols-2">
         <Facts title="Asset information" rows={[
           ["Model", asset.model], ["Serial number", asset.serial], ["Location", asset.locationDetail],

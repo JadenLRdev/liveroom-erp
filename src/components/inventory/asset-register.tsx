@@ -17,7 +17,9 @@ const statuses = Object.keys(assetStatusTone) as AssetStatus[];
 const allLocations = "All locations";
 
 export function AssetRegister() {
-  const { assets, unavailable } = useAssets();
+  const { assets: records, unavailable } = useAssets();
+  const [archived, setArchived] = useState(false);
+  const assets = records.filter(a => Boolean(a.archived) === archived);
   const [status, setStatus] = useState<AssetStatus | "All">("All");
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState(allLocations);
@@ -41,9 +43,18 @@ export function AssetRegister() {
     <>
     <PageHeader title="Asset register" breadcrumb="Inventory / Asset register" backHref="/inventory"
       subtitle="Sample data · Changes are saved in this browser only."
-      actions={<AssetActions onSaved={reset} />} />
+      actions={<AssetActions onSaved={() => { reset(); setArchived(false); }} />} />
     {unavailable && <p role="alert">Local data unavailable. Showing sample assets only.</p>}
     <Card role="region" aria-label="Assets" className="min-w-0">
+      <div role="group" aria-label="Register view" className="flex flex-wrap gap-2 border-b border-line pb-3">
+        {[false, true].map(view => (
+          <Button key={String(view)} aria-pressed={view === archived}
+            variant={view === archived ? "soft" : "ghost"}
+            onClick={() => { setArchived(view); reset(); }}>
+            {view ? "Archived" : "Register"} ({records.filter(a => Boolean(a.archived) === view).length})
+          </Button>
+        ))}
+      </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
         {(["All", ...statuses] as const).map(s => (
           <Button
@@ -98,7 +109,7 @@ export function AssetRegister() {
         </tbody>
       </Table>
       <p role="status" className="text-sm text-muted">
-        {rows.length ? `Showing ${rows.length} of ${assets.length} assets` : "No matching assets. Try clearing the filters."}
+        {rows.length ? `Showing ${rows.length} of ${assets.length} assets` : archived && !assets.length ? "No archived assets." : "No matching assets. Try clearing the filters."}
       </p>
     </Card>
     </>

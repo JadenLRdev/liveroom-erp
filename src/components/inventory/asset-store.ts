@@ -1,7 +1,12 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { assets as samples, type Asset } from "@/lib/mock/inventory";
+import { assets as samples, type Asset as BaseAsset } from "@/lib/mock/inventory";
+
+export type Asset = BaseAsset & {
+  archived?: boolean;
+  service?: { date: string; task: string } | null;
+};
 
 const key = "inventory:assets:v1";
 
@@ -29,7 +34,7 @@ function read(raw: string): Asset[] {
   return data;
 }
 
-function merge(local: Asset[]) {
+function merge(local: Asset[]): Asset[] {
   const ids = new Set(local.map(a => a.id));
   return [...local, ...samples.filter(a => !ids.has(a.id))];
 }
@@ -38,7 +43,7 @@ export function useAssets() {
   const raw = useSyncExternalStore(subscribe, snapshot, () => null);
   return useMemo(() => {
     try { return { assets: merge(read(raw ?? "[]")), ready: raw !== null, unavailable: false }; }
-    catch { return { assets: samples, ready: true, unavailable: true }; }
+    catch { return { assets: merge([]), ready: true, unavailable: true }; }
   }, [raw]);
 }
 
