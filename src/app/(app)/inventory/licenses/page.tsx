@@ -1,14 +1,8 @@
-import { LicenseRegister } from "@/components/inventory/license-register";
-import { PageHeader } from "@/components/ui/misc";
+import type { Metadata } from "next";
+import View from "@/components/inventory/licenses-view";
 
-export const metadata = { title: "Software licenses" };
+export const metadata: Metadata = { title: "Software Licenses" };
 
-export default function LicensesPage() {
-  return (
-    <>
-      <PageHeader title="Software licenses" breadcrumb="Inventory / Software licenses"
-        backHref="/inventory" subtitle="Sample subscriptions · Renewal dates follow the demo schedule." />
-      <LicenseRegister />
-    </>
-  );
+export default function Page() {
+  return <View />;
 }

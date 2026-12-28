@@ -1,7 +1,8 @@
-import { AssetRegister } from "@/components/inventory/asset-register";
+import type { Metadata } from "next";
+import View from "@/components/inventory/equipment-view";
 
-export const metadata = { title: "Asset register" };
+export const metadata: Metadata = { title: "Asset Register" };
 
-export default function AssetsPage() {
-  return <AssetRegister />;
+export default function Page() {
+  return <View />;
 }
