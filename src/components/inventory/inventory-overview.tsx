@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useLicenses, renewalLabel } from "./license-store";
 import { useAssets } from "./asset-store";
 import { ArrowRight, Box, CalendarClock, Gauge, Wallet } from "lucide-react";
 import { chartColors, DonutChart } from "@/components/charts";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { KpiCard, LegendDot, PageHeader, Progress } from "@/components/ui/misc";
 import {
-  assetCategories, licenses, maintenanceDue, procurementRequests,
+  assetCategories, maintenanceDue, procurementRequests,
   procurementStatusTone, renewalTone,
 } from "@/lib/mock/inventory";
 
@@ -62,8 +63,7 @@ export function InventoryOverview() {
   const inUse = assets.filter(a => a.status === "In use").length;
   const book = assets.reduce((sum, a) => sum + a.bookValue, 0);
   const open = procurementRequests.filter(r => r.status !== "Received" && r.status !== "Rejected");
-  const soon = licenses.filter(l => l.daysToRenewal >= 0 && l.daysToRenewal <= 30)
-    .sort((a, b) => a.daysToRenewal - b.daysToRenewal);
+  const { due: soon, expired } = useLicenses();
   const groups = assetCategories.map((name, i) => {
     const items = assets.filter(a => a.category === name);
     return {
@@ -78,7 +78,7 @@ export function InventoryOverview() {
       <PageHeader
         breadcrumb="Inventory / Overview"
         title="Inventory overview"
-        subtitle="Sample data · Dates and renewal windows reflect the demo schedule."
+        subtitle="Sample data · Changes are saved in this browser only."
         actions={
           <>
             <Button href="/inventory/licenses">Software licenses</Button>
@@ -94,7 +94,7 @@ export function InventoryOverview() {
         <KpiCard label="Book value" value={`LKR ${number.format(book)}`} icon={Wallet} note="After depreciation" />
         <KpiCard label="Utilization" value={`${percent(inUse, assets.length)}%`} icon={Gauge}
           note={`${inUse} of ${assets.length} assets in use`} />
-        <KpiCard label="Licenses due" value={soon.length} icon={CalendarClock} note="Within 30 days" />
+        <KpiCard label="Licenses due" value={soon.length} icon={CalendarClock} note={`Within 30 days · ${expired.length} overdue`} href="/inventory/licenses" />
       </div>
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
@@ -129,8 +129,8 @@ export function InventoryOverview() {
         <Queue title="Procurement in progress" rows={open.map(r => ({
           href: `/inventory/procurement/${r.id}`, name: r.title, detail: r.code, state: r.status, tone: procurementStatusTone[r.status],
         }))} />
-        <Queue title="Upcoming renewals" rows={soon.map(l => ({
-          href: "/inventory/licenses", name: l.product, detail: l.renews, state: `${l.daysToRenewal} days`, tone: renewalTone(l.daysToRenewal),
+        <Queue title="Renewal reminders" rows={[...expired, ...soon].map(l => ({
+          href: "/inventory/licenses", name: l.record.product, detail: l.record.vendor + " · " + l.record.renews, state: renewalLabel(l.daysToRenewal), tone: renewalTone(l.daysToRenewal),
         }))} />
         <Queue title="Maintenance schedule" rows={scheduled} />
       </div>
