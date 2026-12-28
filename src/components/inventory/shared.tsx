@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Laptop, Monitor, Network, Server, Smartphone } from "lucide-react";
+import { Armchair, Laptop, Monitor, Network, Server, Smartphone } from "lucide-react";
 import { Badge, ModuleTag } from "@/components/ui/badge";
 import { IconTile } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ export const categoryIcons: Record<AssetCategory, LucideIcon> = {
   Server,
   Network,
   Mobile: Smartphone,
+  Furniture: Armchair,
 };
 
 export function AssetStatusBadge({ status }: { status: AssetStatus }) {

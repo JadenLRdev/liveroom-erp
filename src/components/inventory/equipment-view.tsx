@@ -1,12 +1,12 @@
 "use client";
 
+import { ScanQR } from "./scan-qr";
 import { AddRecord } from "./add-record";
 import { useAdditions } from "./additions";
 import Link from "next/link";
-import { CircleCheck, Laptop, Package, QrCode, Settings2 } from "lucide-react";
+import { CircleCheck, Laptop, Package, Settings2 } from "lucide-react";
 import { AssetRegister } from "@/components/inventory/asset-register";
 import { ModuleTag } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { IconTile, KpiCard, PageHeader, Progress } from "@/components/ui/misc";
 import { arrivingFromProcurement, assetsByLocation as locations } from "@/lib/mock/inventory";
@@ -29,7 +29,7 @@ export default function AssetRegisterPage() {
         title="Asset Register"
         actions={
           <>
-            <Button disabled title="Unavailable in the reference demo" icon={QrCode}>Scan QR</Button>
+            <ScanQR />
             <AddRecord kind="Asset" />
           </>
         }
@@ -37,12 +37,12 @@ export default function AssetRegisterPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4">
         <KpiCard label="Equipment" value={842 + added.assets.length} icon={Laptop} delta="+16" note="arriving from PO-0442" href="/inventory/procurement/pr-0442" />
-        <KpiCard label="In Use" value="724" icon={CircleCheck} delta={Math.round(72400 / (842 + added.assets.length)) + "%"} note="assigned" />
-        <KpiCard label="Available" value={81 + added.assets.length} icon={Package} delta="in store" deltaTone="primary" note="ready to assign" />
-        <KpiCard label="In Maintenance" value="7" icon={Settings2} delta="2 overdue" deltaTone="warning" note="service due" />
+        <KpiCard label="In Use" value={724 + added.delta("In use")} icon={CircleCheck} delta={Math.round((724 + added.delta("In use")) * 100 / (842 + added.assets.length)) + "%"} note="assigned" />
+        <KpiCard label="Available" value={81 + added.delta("Available")} icon={Package} delta="in store" deltaTone="primary" note="ready to assign" />
+        <KpiCard label="In Maintenance" value={7 + added.delta("Maintenance")} icon={Settings2} delta="2 overdue" deltaTone="warning" note="service due" />
       </div>
 
-      <AssetRegister key={added.assets.length} added={added.assets}
+      <AssetRegister key={added.assets.length}
         aside={
           <>
             <Card className="gap-3">
@@ -67,7 +67,7 @@ export default function AssetRegisterPage() {
                   </span>
                 }
               />
-              {arrivingFromProcurement.map((p) => (
+              {arrivingFromProcurement.filter(p => !added.orders.some(o => p.href.endsWith("/" + o.id) && o.status === "Received")).map((p) => (
                 <Link
                   key={p.title}
                   href={p.href}

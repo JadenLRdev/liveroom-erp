@@ -16,11 +16,11 @@ import { ModuleTag } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/misc";
 import { formatLKR, formatNumber } from "@/lib/utils";
-import { assets, procurementRequests } from "@/lib/mock/inventory";
+import { procurementRequests } from "@/lib/mock/inventory";
 
 export default function EquipmentDetails({ id }: { id: string }) {
   const added = useAdditions();
-  const asset = assets.find(record => record.id === id) ?? added.assets.find(a => a.id === id);
+  const asset = added.register.find(a => a.id === id);
   if (!asset && !added.ready) return <p role="status">Loading asset…</p>;
   if (!asset) return <PageHeader title="Asset unavailable" breadcrumb="Inventory & Assets / Asset Register"
     subtitle="This record is unavailable in this browser." backHref="/inventory/assets" />;

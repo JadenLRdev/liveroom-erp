@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdditions } from "./additions";
 import { useState } from "react";
 import { Building2, Filter, Search } from "lucide-react";
 import { AssetStatusBadge, categoryIcons } from "@/components/inventory/shared";
@@ -11,7 +12,7 @@ import { Tabs } from "@/components/ui/interactive";
 import { Avatar, IconTile } from "@/components/ui/misc";
 import { Cell2, TD, TH, THead, Table } from "@/components/ui/table";
 import { formatNumber } from "@/lib/utils";
-import { assetCategories, assetLocations, assets as sample, type Asset, type AssetStatus } from "@/lib/mock/inventory";
+import { assetCategories, assetLocations, type AssetStatus } from "@/lib/mock/inventory";
 
 const ALL_CATEGORIES = "Category: All";
 const ALL_LOCATIONS = "Location: All";
@@ -24,10 +25,10 @@ const baseline: { label: string; value: "all" | AssetStatus; count: number }[] =
   { label: "Retired", value: "Retired", count: 30 },
 ];
 
-export function AssetRegister({ aside, added }: { aside: React.ReactNode; added: Asset[] }) {
-  const assets = [...added, ...sample];
+export function AssetRegister({ aside }: { aside: React.ReactNode }) {
+  const { register: assets, delta, assets: added } = useAdditions();
   const statusTabs = baseline.map(t => ({
-    ...t, count: t.count + added.filter(a => t.value === "all" || t.value === a.status).length,
+    ...t, count: t.count + (t.value === "all" ? added.length : delta(t.value)),
   }));
   const router = useRouter();
   const [status, setStatus] = useState<string>("all");

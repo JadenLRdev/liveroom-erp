@@ -1,7 +1,9 @@
 "use client";
 
+import { QRCodeSVG } from "qrcode.react";
+import { today, saveAsset } from "./additions";
 import { createContext, useContext, useState } from "react";
-import { FileText, Plus, Printer, QrCode, Undo2, Users } from "lucide-react";
+import { FileText, Plus, Printer, Undo2, Users } from "lucide-react";
 import { AssetStatusBadge } from "@/components/inventory/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -37,7 +39,7 @@ function useAsset() {
   return ctx;
 }
 
-const TODAY = "2026-11-10";
+
 
 function formatDate(iso: string) {
   const d = new Date(`${iso}T00:00:00`);
@@ -51,13 +53,11 @@ function roleOf(name: string) {
 }
 
 export function AssetDetailProvider({ asset, children }: { asset: Asset; children: React.ReactNode }) {
-  const [state, setState] = useState<AssetState>({
-    status: asset.status,
-    assignedTo: asset.assignedTo,
-    assigneeContext: asset.assigneeContext,
-    history: asset.history,
-    maintenance: asset.maintenance,
-  });
+  const [error, setError] = useState("");
+  const state: AssetState = asset;
+  function setState(change: (current: AssetState) => AssetState) {
+    setError(saveAsset(asset, { ...asset, ...change(state) }));
+  }
 
   const assign = (name: string, date: string) =>
     setState((s) => ({
@@ -106,7 +106,7 @@ export function AssetDetailProvider({ asset, children }: { asset: Asset; childre
       };
     });
 
-  return <AssetContext.Provider value={{ asset, state, assign, returnToStore, logMaintenance }}>{children}</AssetContext.Provider>;
+  return <AssetContext.Provider value={{ asset, state, assign, returnToStore, logMaintenance }}>{error && <p role="alert">{error}</p>}{children}</AssetContext.Provider>;
 }
 
 export function LiveAssetStatus() {
@@ -121,10 +121,10 @@ export function AssetActions() {
   const maint = useToggle();
 
   const [assignee, setAssignee] = useState(state.assignedTo ?? assignees[0]!);
-  const [assignDate, setAssignDate] = useState(TODAY);
+  const [assignDate, setAssignDate] = useState("");
 
   const [type, setType] = useState("Service");
-  const [maintDate, setMaintDate] = useState(TODAY);
+  const [maintDate, setMaintDate] = useState("");
   const [vendor, setVendor] = useState("");
   const [cost, setCost] = useState("");
   const [notes, setNotes] = useState("");
@@ -140,6 +140,7 @@ export function AssetActions() {
       <Button
         icon={Users}
         onClick={() => {
+          setAssignDate(today());
           setAssignee(state.assignedTo ?? assignees[0]!);
           assignDialog.show();
         }}
@@ -150,6 +151,7 @@ export function AssetActions() {
         variant="primary"
         icon={Plus}
         onClick={() => {
+          setMaintDate(today());
           setToggleStatus(false);
           maint.show();
         }}
@@ -174,7 +176,7 @@ export function AssetActions() {
       >
         <div className="inventory-label flex flex-wrap items-center gap-4 rounded-control border border-dashed border-line-strong p-4">
           <span className="flex size-24 items-center justify-center rounded-[8px] bg-subtle">
-            <QrCode className="size-16 text-ink" strokeWidth={1.5} />
+            <QRCodeSVG value={asset.tag} marginSize={4} size={96} title={asset.tag} />
           </span>
           <div className="flex flex-col gap-1">
             <span className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">Liveroom Technologies</span>

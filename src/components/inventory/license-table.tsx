@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+
 import { Filter, Key, Search } from "lucide-react";
 import { LicenseStatusBadge } from "@/components/inventory/shared";
 import { Card } from "@/components/ui/card";
@@ -8,21 +8,15 @@ import { Input, Select } from "@/components/ui/form";
 import { IconTile, Progress } from "@/components/ui/misc";
 import { Cell2, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { cn, formatNumber } from "@/lib/utils";
-import { licenses as sample, type License, type LicenseStatus } from "@/lib/mock/inventory";
+import { type License, type LicenseStatus } from "@/lib/mock/inventory";
 
 const statuses: LicenseStatus[] = ["Expiring", "Renew soon", "Under-used", "Active"];
 const ALL = "Status: All";
 
-export function LicenseTable({ added }: { added: License[] }) {
-  const licenses = [...added, ...sample];
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState(ALL);
-
-  const q = query.trim().toLowerCase();
-  const rows = licenses.filter(
-    (l) => (status === ALL || l.status === status) && (!q || l.product.toLowerCase().includes(q) || l.vendor.toLowerCase().includes(q)),
-  );
-
+export function LicenseTable({ rows, count, query, setQuery, status, setStatus }: {
+  rows: License[]; count: number; query: string; setQuery: (value: string) => void;
+  status: string; setStatus: (value: string) => void;
+}) {
   return (
     <Card className="gap-3.5 p-[17px]">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -96,7 +90,7 @@ export function LicenseTable({ added }: { added: License[] }) {
       </Table>
 
       <p className="text-xs font-medium text-muted">
-        Showing {rows.length} of {24 + added.length} products | Renewal alerts are raised 30 days before expiry
+        Showing {rows.length} of {count} products | Renewal alerts are raised 30 days before expiry
       </p>
     </Card>
   );

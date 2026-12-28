@@ -1,7 +1,8 @@
 "use client";
 
+import { ScanQR } from "./scan-qr";
 import { useAdditions } from "./additions";
-import { CircleCheck, Key, Package, Plus, QrCode, Wallet } from "lucide-react";
+import { CircleCheck, Key, Package, Plus, Wallet } from "lucide-react";
 import { DonutChart } from "@/components/charts";
 import { ListRow, ProcurementStatusBadge } from "@/components/inventory/shared";
 import { Badge } from "@/components/ui/badge";
@@ -9,19 +10,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Flow, KpiCard, LegendDot, PageHeader, Progress } from "@/components/ui/misc";
 import { cn, formatLKR } from "@/lib/utils";
-import { maintenanceDue, procurementRequests, renewalTone, utilizationByCategory as categories, valueByCategory as values } from "@/lib/mock/inventory";
-
-const inProgress = ["pr-0442", "pr-0444", "pr-0446"].map((id) => procurementRequests.find((r) => r.id === id)!);
+import { maintenanceDue, assets, renewalTone, utilizationByCategory as categories, valueByCategory as values } from "@/lib/mock/inventory";
 
 export default function InventoryOverviewPage() {
   const added = useAdditions();
+  const inProgress = added.orders.filter(r => !r.archived && r.status !== "Received" && r.status !== "Rejected").slice(0, 3);
   const book = 186400000 + added.assets.reduce((n, a) => n + a.bookValue, 0);
   const millions = (n: number) => Number((n / 1000000).toFixed(3)) + "M";
   const utilizationByCategory = categories.map(c => ({
-    ...c, total: c.total + added.assets.filter(a => c.category.startsWith(a.category)).length,
+    ...c, assigned: c.assigned + added.register.filter(a => a.status === "In use" && c.category.startsWith(a.category)).length
+      - assets.filter(a => a.status === "In use" && c.category.startsWith(a.category)).length,
+    total: c.total + added.assets.filter(a => c.category.startsWith(a.category)).length,
   }));
   const valueByCategory = values.map(v => ({
-    ...v, value: v.value + added.assets.filter(a => a.category === "Monitor" ? v.name === "Other" : v.name.startsWith(a.category))
+    ...v, value: v.value + added.assets.filter(a => ["Monitor", "Furniture"].includes(a.category) ? v.name === "Other" : v.name.startsWith(a.category))
       .reduce((n, a) => n + a.bookValue, 0) / 1000000,
   }));
   return (
@@ -31,7 +33,7 @@ export default function InventoryOverviewPage() {
         title="Inventory & Assets"
         actions={
           <>
-            <Button disabled title="Unavailable in the reference demo" icon={QrCode}>Scan QR</Button>
+            <ScanQR />
             <Button variant="primary" icon={Plus} href="/inventory/procurement">
               Procurement Request
             </Button>
@@ -42,8 +44,8 @@ export default function InventoryOverviewPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4">
         <KpiCard label="Total Assets" value={(1248 + added.assets.length).toLocaleString("en-US")} icon={Package} delta="+36" note="this quarter" href="/inventory/assets" />
         <KpiCard label="Book Value" value={"LKR " + millions(book)} icon={Wallet} delta="-2.4%" deltaTone="neutral" note="after depreciation" href="/finance" />
-        <KpiCard label="Utilization" value={Math.round(72400 / (842 + added.assets.length)) + "%"} icon={CircleCheck} delta="+3 pts" note="assigned & in use" />
-        <KpiCard label="Licenses Expiring" value={14 + added.due.length} icon={Key} delta="30 days" deltaTone="warning" note={formatLKR(1200000 + added.due.reduce((n, l) => n + l.annual, 0), { compact: true }) + " renewals"} href="/inventory/licenses" />
+        <KpiCard label="Utilization" value={Math.round((724 + added.delta("In use")) * 100 / (842 + added.assets.length)) + "%"} icon={CircleCheck} delta="+3 pts" note="assigned & in use" />
+        <KpiCard label="Licenses Expiring" value={added.renewalCount} icon={Key} delta="30 days" deltaTone="warning" note={formatLKR(1200000 + added.due.reduce((n, l) => n + l.annual, 0), { compact: true }) + " renewals"} href="/inventory/licenses" />
       </div>
 
       <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_360px] gap-5">

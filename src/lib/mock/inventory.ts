@@ -4,7 +4,7 @@ type Tone = "success" | "warning" | "danger" | "info" | "neutral" | "primary" | 
 /* Assets                                                              */
 /* ------------------------------------------------------------------ */
 
-export type AssetCategory = "Laptop" | "Monitor" | "Server" | "Network" | "Mobile";
+export type AssetCategory = "Laptop" | "Monitor" | "Server" | "Network" | "Mobile" | "Furniture";
 export type AssetStatus = "In use" | "Available" | "Maintenance" | "Retired";
 
 export const assetStatusTone: Record<AssetStatus, Tone> = {
@@ -284,7 +284,7 @@ export function getAsset(id: string): Asset {
   return assets.find((a) => a.id === id.toLowerCase()) ?? assets[0]!;
 }
 
-export const assetCategories: AssetCategory[] = ["Laptop", "Monitor", "Server", "Network", "Mobile"];
+export const assetCategories: AssetCategory[] = ["Laptop", "Monitor", "Server", "Network", "Mobile", "Furniture"];
 export const assetLocations = ["Colombo HQ", "Kandy branch", "Biyagama DC", "Store room"];
 
 export const assignees = [

@@ -2,13 +2,14 @@
 
 import { createContext, useContext, useState } from "react";
 import Link from "next/link";
-import { CircleCheck, Plus, Wallet } from "lucide-react";
+import { Building2, Clock, FileText, Package, CircleCheck, Plus, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Dialog } from "./dialog";
-import { Avatar, Flow } from "@/components/ui/misc";
+import { Avatar, Flow, KpiCard } from "@/components/ui/misc";
 import { cn, formatLKR } from "@/lib/utils";
 import { currentUser } from "@/lib/mock/common";
+import { useAdditions } from "./additions";
 import { procurementColumns, procurementRequests, type ProcurementStatus } from "@/lib/mock/inventory";
 
 type BoardCard = {
@@ -24,21 +25,6 @@ type BoardCard = {
   receipt: string;
   local?: boolean;
 };
-
-const seedCards: BoardCard[] = procurementRequests
-  .filter((r) => !r.archived)
-  .map((r) => ({
-    id: r.id,
-    title: r.boardTitle,
-    amountLabel: r.amountLabel,
-    requestedBy: r.requestedBy,
-    department: r.department,
-    status: r.status,
-    date: r.boardDate,
-    po: r.po,
-    budgetLine: r.budgetLine,
-    receipt: r.receipt,
-  }));
 
 type Ctx = { cards: BoardCard[]; openNew: () => void };
 const BoardContext = createContext<Ctx | null>(null);
@@ -59,7 +45,23 @@ function compactLKR(value: number) {
 }
 
 export function ProcurementBoardProvider({ children }: { children: React.ReactNode }) {
-  const [cards, setCards] = useState(seedCards);
+  const { orders } = useAdditions();
+  const seedCards: BoardCard[] = orders
+  .filter((r) => !r.archived)
+  .map((r) => ({
+    id: r.id,
+    title: r.boardTitle,
+    amountLabel: r.amountLabel,
+    requestedBy: r.requestedBy,
+    department: r.department,
+    status: r.status,
+    date: r.boardDate,
+    po: r.po,
+    budgetLine: r.budgetLine,
+    receipt: r.status === "Received" ? r.receivedNote ?? r.receipt : r.receipt,
+  }));
+
+  const [cards, setCards] = useState<BoardCard[]>([]);
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -95,7 +97,7 @@ export function ProcurementBoardProvider({ children }: { children: React.ReactNo
   };
 
   return (
-    <BoardContext.Provider value={{ cards, openNew: () => setOpen(true) }}>
+    <BoardContext.Provider value={{ cards: [...cards, ...seedCards], openNew: () => setOpen(true) }}>
       {children}
       <Dialog
         open={open}
@@ -198,7 +200,7 @@ function BoardItem({ card }: { card: BoardCard }) {
       {card.status === "PO issued" && (
         <div className="flex flex-col gap-1.5 rounded-[8px] bg-subtle p-2.5">
           <Flow from="Inventory" to="Finance" />
-          <span className="text-[11px] font-medium text-ink-2">Expense posted &amp; payment scheduled</span>
+          <span className="text-[11px] font-medium text-ink-2">Expense &amp; payment preview</span>
         </div>
       )}
       {card.status === "Received" && (
@@ -218,4 +220,38 @@ function BoardItem({ card }: { card: BoardCard }) {
       {body}
     </Link>
   );
+}
+
+export function VendorsButton() {
+  const [open, setOpen] = useState(false);
+  const { orders } = useAdditions();
+  return <>
+    <Button icon={Building2} onClick={() => setOpen(true)}>Vendors</Button>
+    <Dialog title="Vendors" subtitle="Vendors on procurement requests" open={open} onClose={() => setOpen(false)}>
+      {orders.filter(r => !r.archived).map(r => (
+        <Link key={r.id} href={"/inventory/procurement/" + r.id} onClick={() => setOpen(false)}
+          className="border-b border-line pb-2 text-sm hover:underline">
+          <strong>{r.vendor}</strong> · {r.code} · {r.title}
+        </Link>
+      ))}
+    </Dialog>
+  </>;
+}
+
+export function ProcurementTotals() {
+  const { cards } = useBoard();
+  const { orders } = useAdditions();
+  const active = orders.filter(r => !r.archived);
+  const awaiting = active.filter(r => r.status === "Finance approval");
+  const issued = active.filter(r => r.status === "PO issued");
+  const amount = (rows: typeof active) => formatLKR(rows.reduce((sum, r) => sum + r.amount, 0), { compact: true });
+  const spent = active.filter(r => r.status === "Received" || r.status === "PO issued");
+  const baseline = procurementRequests.filter(r => !r.archived && (r.status === "Received" || r.status === "PO issued"));
+  const total = 32800000 + spent.reduce((n, r) => n + r.amount, 0) - baseline.reduce((n, r) => n + r.amount, 0);
+  return <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-4">
+    <KpiCard label="Open Requests" value={cards.filter(c => c.status !== "Received").length} icon={Package} note="on this board" />
+    <KpiCard label="Awaiting Finance" value={awaiting.length} icon={Clock} delta={amount(awaiting)} deltaTone="warning" note="budget check" href="/finance/budgets" />
+    <KpiCard label="POs Issued" value={issued.length} icon={FileText} delta={amount(issued)} deltaTone="primary" note="awaiting delivery" />
+    <KpiCard label="Spend This Quarter" value={formatLKR(total, { compact: true })} icon={Wallet} note="demo projection" href="/finance/expenses" />
+  </div>;
 }

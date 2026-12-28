@@ -1,11 +1,17 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { assets, licenses, renewalQueue, type Asset, type License } from "@/lib/mock/inventory";
+import { procurementRequests, type ProcurementRequest, type AssetStatus, assets, licenses, renewalQueue, type Asset, type License } from "@/lib/mock/inventory";
 import { formatLKR } from "@/lib/utils";
 
 const key = "inventory:additions:v1";
-type Records = { assets: Asset[]; licenses: License[] };
+export type Records = {
+  assets: Asset[];
+  licenses: License[];
+  changes?: Record<string, Asset>;
+  renewed?: Record<string, License>;
+  orders?: Record<string, ProcurementRequest>;
+};
 function read(raw: string): Records {
   const data = JSON.parse(raw);
   if (!Array.isArray(data.assets) || !Array.isArray(data.licenses)) throw new Error("Invalid inventory data");
@@ -45,15 +51,37 @@ export function useAdditions() {
   catch { unavailable = true; }
   const added = data.licenses.map(classify);
   const due = added.filter(l => l.daysToRenewal <= 30);
-  const queue = [...renewalQueue, ...due.map(l => ({
+  const renewed: Record<string, License> = Object.fromEntries(
+    Object.entries(data.renewed ?? {}).map(([id, l]) => [id, classify(l)]));
+  const replaced = Object.values(renewed);
+  const upcoming = [...due, ...replaced.filter(l => l.daysToRenewal <= 30)];
+  const queue = [...renewalQueue.filter(r => !replaced.some(l => l.product === r.product)), ...upcoming.map(l => ({
     product: l.product, days: l.daysToRenewal, seats: l.seatsTotal + " seats", cost: formatLKR(l.annual),
   }))].sort((a, b) => a.days - b.days);
-  return { assets: data.assets, licenses: added, due, queue, ready: raw !== null, unavailable };
+  const register = [...data.assets, ...assets].map(a => data.changes?.[a.id] ?? a);
+  const delta = (status: AssetStatus) => register.filter(a => a.status === status).length -
+    assets.filter(a => a.status === status).length;
+  const orders = procurementRequests.map(r => data.orders?.[r.id] ?? r);
+  const renewalCount = 14 + upcoming.length - replaced.length;
+  return { assets: data.assets, register, delta, orders, renewed, renewalCount, licenses: added,
+    due, queue, ready: raw !== null, unavailable };
+}
+
+export function updateRecords(update: (data: Records) => string | void) {
+  try {
+    const data = read(snapshot());
+    const problem = update(data);
+    if (problem) return problem;
+    localStorage.setItem(key, JSON.stringify(data));
+    window.dispatchEvent(new Event(key));
+    return "";
+  } catch {
+    return "Unable to save. Check browser storage permissions and available space.";
+  }
 }
 
 export function saveNew(record: Asset | License) {
-  try {
-    const data = read(snapshot());
+  return updateRecords(data => {
     if ("tag" in record) {
       const all = [...assets, ...data.assets];
       if (all.some(a => a.tag.toUpperCase() === record.tag)) return "This asset tag is already registered.";
@@ -64,10 +92,13 @@ export function saveNew(record: Asset | License) {
         return "This product is already registered.";
       data.licenses.unshift(record);
     }
-    localStorage.setItem(key, JSON.stringify(data));
-    window.dispatchEvent(new Event(key));
-    return "";
-  } catch {
-    return "Unable to save. Check browser storage permissions and available space.";
-  }
+  });
+}
+
+export function saveAsset(original: Asset, next: Asset) {
+  return updateRecords(data => {
+    const current = data.changes?.[original.id] ?? [...data.assets, ...assets].find(a => a.id === original.id);
+    if (JSON.stringify(current) !== JSON.stringify(original)) return "Record changed. Refresh and try again.";
+    data.changes = { ...data.changes, [original.id]: next };
+  });
 }

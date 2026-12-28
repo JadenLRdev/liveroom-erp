@@ -1,5 +1,8 @@
 "use client";
 
+import { useAdditions, updateRecords } from "./additions";
+import { receive } from "./receive";
+import { downloadOrder } from "./downloads";
 import { createContext, useContext, useState } from "react";
 import Link from "next/link";
 import { Check, CircleCheck, CircleX, Clock, Download, Landmark, Package, Receipt, Wallet, X } from "lucide-react";
@@ -49,10 +52,30 @@ function receivedCount(request: ProcurementRequest) {
 }
 
 export function ProcurementDetailProvider({ request, children }: { request: ProcurementRequest; children: React.ReactNode }) {
-  const [state, setState] = useState<State>({ status: request.status, approvals: request.approvals });
+  const { orders } = useAdditions();
+  const current = orders.find(r => r.id === request.id) ?? request;
+  const [notice, setNotice] = useState<State["notice"]>();
+  const [rejection, setRejection] = useState<State>();
+  const state: State = rejection ?? { status: current.status, approvals: current.approvals, notice };
+
+  function transition(change: (previous: State) => State) {
+    const next = change(state);
+    // The reference demo lets the reviewer retry a rejection after a reload.
+    if (next.status === "Rejected") return setRejection(next);
+    const error = updateRecords(data => {
+      const previous = data.orders?.[request.id] ?? request;
+      if (previous.status !== state.status) return "Order changed. Reload before trying again.";
+      if (next.status === "Received") {
+        const problem = receive(data, previous);
+        if (problem) return problem;
+      }
+      data.orders = { ...data.orders, [request.id]: { ...previous, status: next.status, approvals: next.approvals } };
+    });
+    setNotice(error ? { tone: "danger", text: error } : next.notice);
+  }
 
   const approve = () =>
-    setState((s) => {
+    transition((s) => {
       const time = nowLabel();
       const idx = s.approvals.findIndex((a) => a.state === "pending");
       const approvals = [...s.approvals];
@@ -63,27 +86,27 @@ export function ProcurementDetailProvider({ request, children }: { request: Proc
         return { status: "Finance approval", approvals, notice: { tone: "success", text: "Manager step approved. The request now needs a Finance budget check." } };
       }
       if (idx >= 0) approvals[idx] = { who: currentUser.name, action: "Finance approved - budget OK", time, state: "done" };
-      approvals.push({ who: "System", action: `${request.po} issued to vendor`, time, state: "done" });
+      approvals.push({ who: "System", action: `${request.po} issued (demo)`, time, state: "done" });
       return {
         status: "PO issued",
         approvals,
-        notice: { tone: "success", text: `Approved. ${request.po} was issued to ${request.vendor} and the expense was posted to Finance.` },
+        notice: { tone: "success", text: `Approved. ${request.po} is ready to download. No order was sent or posted to Finance.` },
       };
     });
 
   const reject = (reason: string) =>
-    setState((s) => {
+    transition((s) => {
       const idx = s.approvals.findIndex((a) => a.state === "pending");
       const done = s.approvals.slice(0, idx >= 0 ? idx : s.approvals.length);
       return {
         status: "Rejected",
         approvals: [...done, { who: currentUser.name, action: `Rejected${reason ? ` - ${reason}` : ""}`, time: nowLabel(), state: "rejected" }],
-        notice: { tone: "danger", text: `Request rejected. ${request.requestedBy} has been notified and no budget was committed.` },
+        notice: { tone: "danger", text: `Request rejected in this demo. Reload to retry.` },
       };
     });
 
   const markReceived = () =>
-    setState((s) => ({
+    transition((s) => ({
       status: "Received",
       approvals: [...s.approvals, { who: currentUser.name, action: `Goods received - ${receivedCount(request)} items checked in`, time: nowLabel(), state: "done" }],
       notice: { tone: "success", text: request.receivedNote ?? "Goods received." },
@@ -98,7 +121,7 @@ export function LiveProcurementStatus() {
 }
 
 export function ProcurementActions() {
-  const { state, approve, reject, markReceived } = useRequest();
+  const { request, state, approve, reject, markReceived } = useRequest();
   const rejectDialog = useToggle();
   const [reason, setReason] = useState("");
 
@@ -115,7 +138,7 @@ export function ProcurementActions() {
           open={rejectDialog.open}
           onClose={rejectDialog.hide}
           title="Reject request"
-          subtitle="The requester is notified with your reason."
+          subtitle="Enter the rejection reason. No notification will be sent."
           width={480}
           footer={
             <>
@@ -142,7 +165,7 @@ export function ProcurementActions() {
   if (state.status === "PO issued") {
     return (
       <>
-        <Button disabled title="Unavailable in the reference demo" icon={Download}>Download PO</Button>
+        <Button onClick={() => downloadOrder(request)} icon={Download}>Download PO</Button>
         <Button variant="primary" icon={Check} onClick={markReceived}>
           Mark as received
         </Button>
@@ -152,8 +175,8 @@ export function ProcurementActions() {
   if (state.status === "Received") {
     return (
       <>
-        <Button disabled title="Unavailable in the reference demo" icon={Download}>Download PO</Button>
-        <Button variant="primary" icon={Package} href="/inventory/assets">
+        <Button onClick={() => downloadOrder(request)} icon={Download}>Download PO</Button>
+        <Button variant="primary" icon={Package} href={["pr-0447", "pr-0438", "pr-0444"].includes(request.id) ? "/inventory/licenses" : "/inventory/assets"}>
           View in register
         </Button>
       </>
@@ -182,7 +205,7 @@ export function ProcurementNotice() {
 
 export function ProcurementStepper() {
   const { state } = useRequest();
-  const done = completedSteps(state.status, state.approvals);
+  const done = state.status === "PO issued" ? 4 : completedSteps(state.status, state.approvals);
   const rejected = state.status === "Rejected";
   return (
     <div className="card flex flex-col sm:flex-row sm:items-center gap-2.5 px-[21px] py-[17px]">
@@ -274,7 +297,7 @@ export function FinanceSideCard() {
   if (committed) {
     return (
       <Card className="gap-2">
-        <CardHeader icon={<Flow from="Inventory" to="Finance" />} title="Finance impact" subtitle="Auto-posted" className="mb-1" />
+        <CardHeader icon={<Flow from="Inventory" to="Finance" />} title="Finance impact" subtitle="Demo projection" className="mb-1" />
         <ImpactRow
           href="/finance/expenses"
           icon={Receipt}
@@ -296,7 +319,7 @@ export function FinanceSideCard() {
   const rejected = state.status === "Rejected";
   return (
     <Card className="gap-3">
-      <CardHeader icon={<Flow from="Inventory" to="Finance" />} title="Budget check" subtitle="Live from Finance budgets" action="Budget" actionHref="/finance/budgets" />
+      <CardHeader icon={<Flow from="Inventory" to="Finance" />} title="Budget check" subtitle="Sample budget" action="Budget" actionHref="/finance/budgets" />
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <span className="text-[13px] font-semibold text-ink">{budget.name}</span>
@@ -337,7 +360,7 @@ export function OnReceiptCard() {
     <Card className="gap-3">
       <CardHeader title="On receipt" />
       <Link
-        href="/inventory/assets"
+        href={["pr-0447", "pr-0438", "pr-0444"].includes(request.id) ? "/inventory/licenses" : "/inventory/assets"}
         className={cn(
           "flex items-center gap-2.5 rounded-control px-3 py-3 text-[13px] font-medium transition-colors",
           received ? "bg-success-soft text-success" : "bg-subtle text-ink-2 hover:bg-primary-softer",
