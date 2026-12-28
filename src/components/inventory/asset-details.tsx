@@ -1,5 +1,6 @@
 "use client";
 
+import { ServiceHistory } from "./service-history";
 import { useProcurement } from "./procurement-store";
 import Link from "next/link";
 import { AssetLifecycle } from "./asset-lifecycle";
@@ -61,6 +62,7 @@ export function AssetDetails({ id }: { id: string }) {
           </>}
         </Card>
         <div className="space-y-5">
+          {!!asset.serviceHistory?.length && <ServiceHistory rows={asset.serviceHistory.map(record => ({ asset, record }))} />}
           {asset.maintenance.length > 0 && <Facts title="Maintenance" rows={asset.maintenance.map(m => [m.label, m.value])} />}
           <Card>
             <CardHeader title="Activity history" />

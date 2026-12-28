@@ -1,12 +1,14 @@
 "use client";
 
+import type { Visit, ServiceRecord } from "./maintenance";
 import { receivedAssets, useProcurement } from "./procurement-store";
 import { useMemo, useSyncExternalStore } from "react";
 import { assets as samples, type Asset as BaseAsset } from "@/lib/mock/inventory";
 
 export type Asset = BaseAsset & {
   archived?: boolean;
-  service?: { date: string; task: string } | null;
+  service?: Visit | null;
+  serviceHistory?: ServiceRecord[];
 };
 
 const key = "inventory:assets:v1";

@@ -83,6 +83,7 @@ export function InventoryOverview() {
         subtitle="Sample data · Changes are saved in this browser only."
         actions={
           <>
+            <Button href="/inventory/maintenance">Maintenance</Button>
             <Button href="/inventory/licenses">Software licenses</Button>
             <Button href="/inventory/procurement">Procurement</Button>
             <Button href="/inventory/assets" variant="primary" iconRight={ArrowRight}>
