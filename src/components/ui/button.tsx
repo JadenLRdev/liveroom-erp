@@ -1,10 +1,10 @@
 import Link from "next/link";
-import {cva,type VariantProps} from "class-variance-authority";
-import type{LucideIcon} from "lucide-react";
-import {cn} from "@/lib/utils";
+import { cva, type VariantProps } from "class-variance-authority";
+import type { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-const buttonVariants=cva(
-    "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50",
+const buttonVariants = cva(
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -26,44 +26,42 @@ const buttonVariants=cva(
   },
 );
 
-type ButtonBaseProps =VariantProps<typeof buttonVariants> &{
-    icon?:LucideIcon;
-    iconRight?:LucideIcon;
-    className?:string;
-    children?:React.ReactNode;
+type ButtonBaseProps = VariantProps<typeof buttonVariants> & {
+  icon?: LucideIcon;
+  iconRight?: LucideIcon;
+  className?: string;
+  children?: React.ReactNode;
 };
 
-type ButtonProps =ButtonBaseProps &
-(
-    | ({href: string}& Omit<React.ComponentProps<typeof Link>, "href" | "className" | "children">)
-    | ({href?: undefined} & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>,"className" | "children">)
-);
+type ButtonProps = ButtonBaseProps &
+  (
+    | ({ href: string } & Omit<React.ComponentProps<typeof Link>, "href" | "className" | "children">)
+    | ({ href?: undefined } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "className" | "children">)
+  );
 
-export function Button({variant, size, icon: Icon, iconRight: IconRight, className, children, ...props }:ButtonProps){
-    const iconColor = variant ==="secondary" || variant ===undefined || variant === null ? "text-primary" : "";
-    const content = (
-        <>
-        { Icon && <Icon className={cn("size-4",iconColor)}strokeWidth={1.9}/>}
-        {children}
-        {IconRight && <IconRight className="size-4 text-muted" strokeWidth={1.9}/>}
-        </>
+export function Button({ variant, size, icon: Icon, iconRight: IconRight, className, children, ...props }: ButtonProps) {
+  const iconColor = variant === "secondary" || variant === undefined || variant === null ? "text-primary" : "";
+  const content = (
+    <>
+      {Icon && <Icon className={cn("size-4", iconColor)} strokeWidth={1.9} />}
+      {children}
+      {IconRight && <IconRight className="size-4 text-muted" strokeWidth={1.9} />}
+    </>
+  );
+  const classes = cn(buttonVariants({ variant, size }), className);
+  if ("href" in props && props.href !== undefined) {
+    const { href, ...rest } = props;
+    return (
+      <Link href={href} className={classes} {...rest}>
+        {content}
+      </Link>
     );
-
-    const classes =cn(buttonVariants({variant,size}),className);
-    if("href" in props && props.href !==undefined){
-        const {href,...rest}=props;
-        return(
-            <Link href={href} className={classes}{...rest}>
-                {content}
-                </Link>
-        );
-    }
-
-    return(
-        <button type="button" className={classes}{...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}>
-            {content}
-            </button>
-    );
+  }
+  return (
+    <button type="button" className={classes} {...(props as React.ButtonHTMLAttributes<HTMLButtonElement>)}>
+      {content}
+    </button>
+  );
 }
 
-export {buttonVariants};
+export { buttonVariants };
