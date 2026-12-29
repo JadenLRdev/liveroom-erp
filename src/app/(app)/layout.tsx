@@ -1,3 +1,4 @@
+
 import { Suspense } from "react";
 import { NavOverlay } from "@/components/layout/nav-overlay";
 import { PageTransition } from "@/components/layout/page-transition";
@@ -22,12 +23,12 @@ export default function AppLayout({
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar />
 
-        <main className="flex-1">
-          <NavOverlay />
-
+        <main className="relative flex min-w-0 flex-1 flex-col overflow-x-hidden px-4 pt-5 pb-7 md:px-8 md:pt-[26px] md:pb-[30px]">
           <Suspense fallback={<div className="flex-1" />}>
             <PageTransition>{children}</PageTransition>
           </Suspense>
+
+          <NavOverlay />
         </main>
       </div>
     </div>
