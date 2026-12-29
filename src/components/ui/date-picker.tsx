@@ -401,7 +401,7 @@ export default function DatePicker({
               disabled={
                 !tempDate || isDisabledDate(tempDate)
               }
-              className="rounded-lg bg-orange-500 px-5 py-2 text-sm font-medium text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg bg-[#ef7f2a]-500 px-5 py-2 text-sm font-medium text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Done
             </button>
