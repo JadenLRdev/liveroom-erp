@@ -30,7 +30,7 @@ export default function ReportsPage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {reportTemplates.map((r) => (
           <div key={r.id} className="card relative flex flex-col gap-3 p-[19px] transition-shadow hover:shadow-md">
             <div className="flex items-center justify-between gap-3">

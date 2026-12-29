@@ -1,93 +1,136 @@
 "use client";
 
 import { useState } from "react";
-import type { Asset, AssetStatus } from "../../lib/mock/inventory";
+import { Building2, Filter, Search } from "lucide-react";
+import { AssetStatusBadge, categoryIcons } from "@/components/inventory/shared";
+import { Card } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/form";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Tabs } from "@/components/ui/interactive";
+import { Avatar, IconTile } from "@/components/ui/misc";
+import { Cell2, TD, TH, THead, Table } from "@/components/ui/table";
+import { formatNumber } from "@/lib/utils";
+import { assetCategories, assetLocations, assets as sample, type Asset, type AssetStatus } from "@/lib/mock/inventory";
 
-const colors: Record<AssetStatus, string> = {
-  "In use": "bg-blue-50 text-blue-800",
-  Available: "bg-emerald-50 text-emerald-800",
-  Maintenance: "bg-amber-50 text-amber-900",
-  Retired: "bg-slate-100 text-slate-600",
-};
-const statuses = Object.keys(colors) as AssetStatus[];
+const ALL_CATEGORIES = "Category: All";
+const ALL_LOCATIONS = "Location: All";
 
-export function AssetRegister({ assets }: { assets: Asset[] }) {
-  const [status, setStatus] = useState<AssetStatus | "All">("All");
+const baseline: { label: string; value: "all" | AssetStatus; count: number }[] = [
+  { label: "All assets", value: "all", count: 842 },
+  { label: "In use", value: "In use", count: 724 },
+  { label: "Available", value: "Available", count: 81 },
+  { label: "Maintenance", value: "Maintenance", count: 7 },
+  { label: "Retired", value: "Retired", count: 30 },
+];
+
+export function AssetRegister({ aside, added }: { aside: React.ReactNode; added: Asset[] }) {
+  const assets = [...added, ...sample];
+  const statusTabs = baseline.map(t => ({
+    ...t, count: t.count + added.filter(a => t.value === "all" || t.value === a.status).length,
+  }));
+  const router = useRouter();
+  const [status, setStatus] = useState<string>("all");
   const [query, setQuery] = useState("");
-  const [location, setLocation] = useState("");
-  const locations = Array.from(new Set(assets.map(a => a.location))).sort();
-  const term = query.trim().toLowerCase();
-  const rows = assets.filter(a =>
-    (status === "All" || a.status === status) &&
-    (!location || a.location === location) &&
-    [a.tag, a.name, a.serial, a.assignedTo, a.category].some(
-      value => value?.toLowerCase().includes(term)
-    )
-  );
+  const [category, setCategory] = useState(ALL_CATEGORIES);
+  const [location, setLocation] = useState(ALL_LOCATIONS);
 
-  function reset() {
-    setStatus("All");
-    setQuery("");
-    setLocation("");
-  }
+  const q = query.trim().toLowerCase();
+  const rows = assets.filter(
+    (a) =>
+      (status === "all" || a.status === status) &&
+      (category === ALL_CATEGORIES || a.category === category) &&
+      (location === ALL_LOCATIONS || a.location === location || a.locationDetail.startsWith(location)) &&
+      (!q || [a.tag, a.name, a.model, a.assignedTo ?? ""].some((v) => v.toLowerCase().includes(q))),
+  );
+  const total = statusTabs.find((t) => t.value === status)?.count ?? 842;
 
   return (
-    <main className="flex-1 bg-slate-100 px-4 py-10 font-sans text-slate-950 sm:px-10">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <header>
-          <p className="text-xs font-bold uppercase tracking-widest text-blue-800">LiveroomOne / Inventory</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Asset register</h1>
-          <p className="mt-1 text-sm text-slate-600">Sample data · Select a status to filter the register.</p>
-        </header>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          {(["All", ...statuses] as const).map(s => (
-            <button key={s} type="button" aria-pressed={status === s} onClick={() => setStatus(s)}
-              className={`rounded-xl border p-4 text-left ${status === s
-                ? "border-slate-950 bg-slate-950 text-white"
-                : "border-slate-200 bg-white hover:border-blue-500"}`}>
-              <span className="text-sm">{s === "All" ? "All assets" : s}</span>
-              <strong className="mt-2 block text-3xl">{s === "All" ? assets.length : assets.filter(a => a.status === s).length}</strong>
-            </button>
-          ))}
-        </div>
-        <section aria-label="Assets" className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="flex flex-col gap-3 p-4 sm:flex-row">
-            <input type="search" aria-label="Search assets" placeholder="Search by tag, name, serial, owner or category"
-              value={query} onChange={e => setQuery(e.target.value)}
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            <select aria-label="Location" value={location} onChange={e => setLocation(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-              <option value="">All locations</option>
-              {locations.map(place => <option key={place}>{place}</option>)}
-            </select>
-            <button type="button" onClick={reset} className="rounded-lg bg-orange-400 px-4 py-2 text-sm font-semibold hover:bg-orange-300">Clear filters</button>
+    <>
+      <div className="overflow-x-auto"><Tabs items={statusTabs} value={status} onChange={setStatus} /></div>
+
+      <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_320px] items-start gap-5">
+        <Card className="gap-3.5 p-[17px]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Input aria-label="Search records"
+              icon={Search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search by tag, model or person"
+              className="h-9 w-[250px] bg-subtle text-[13px] focus:bg-surface"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                icon={Filter}
+                aria-label="Category" value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                options={[ALL_CATEGORIES, ...assetCategories]}
+                className="h-[34px] w-auto text-[13px] font-semibold"
+              />
+              <Select
+                icon={Building2}
+                aria-label="Location" value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                options={[ALL_LOCATIONS, ...assetLocations]}
+                className="h-[34px] w-auto text-[13px] font-semibold"
+              />
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full whitespace-nowrap text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-                <tr>{["Asset", "Category", "Location", "Assigned to", "Status"].map(h =>
-                  <th key={h} scope="col" className="px-5 py-3">{h}</th>)}</tr>
-              </thead>
-              <tbody>
-                {rows.map(a => (
-                  <tr key={a.id} className="border-t border-slate-100">
-                    <th scope="row" className="px-5 py-4 font-semibold">{a.name}
-                      <span className="block font-mono text-xs font-normal text-slate-500">{a.tag}</span>
-                    </th>
-                    <td className="px-5">{a.category}</td>
-                    <td className="px-5">{a.location}</td>
-                    <td className="px-5">{a.assignedTo ?? "Unassigned"}</td>
-                    <td className="px-5"><span className={`rounded-full px-3 py-1 text-xs font-medium ${colors[a.status]}`}>{a.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p role="status" className="border-t border-slate-100 p-4 text-sm text-slate-600">
-            {rows.length ? `Showing ${rows.length} of ${assets.length} assets` : "No matching assets. Try clearing the filters."}
+
+          <Table>
+            <THead>
+              <TH>Asset tag</TH>
+              <TH>Asset</TH>
+              <TH>Assigned to</TH>
+              <TH align="right">Value (LKR)</TH>
+              <TH>Status</TH>
+            </THead>
+            <tbody>
+              {rows.map((a) => (
+                <tr key={a.id} className="cursor-pointer border-b border-line hover:bg-subtle"
+                  onClick={e => { if (!(e.target as Element).closest("a")) router.push("/inventory/assets/" + a.id); }}>
+                  <TD className="font-semibold text-primary"><Link href={"/inventory/assets/" + a.id}>{a.tag}</Link></TD>
+                  <TD>
+                    <div className="flex items-center gap-2.5">
+                      <IconTile icon={categoryIcons[a.category]} size={32} />
+                      <Cell2 title={a.name} sub={`${a.category} | ${a.location}`} />
+                    </div>
+                  </TD>
+                  <TD>
+                    {a.assignedTo ? (
+                      <span className="flex items-center gap-2 font-semibold text-ink">
+                        <Avatar name={a.assignedTo} size={26} />
+                        {a.assignedTo}
+                      </span>
+                    ) : (
+                      <span className="text-muted">Unassigned</span>
+                    )}
+                  </TD>
+                  <TD align="right" className="font-semibold text-ink tabular-nums">
+                    {formatNumber(a.value)}
+                  </TD>
+                  <TD>
+                    <AssetStatusBadge status={a.status} />
+                  </TD>
+                </tr>
+              ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-[13px] text-muted">
+                    No assets match these filters.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </Table>
+
+          <p className="text-xs font-medium text-muted">
+            Showing {rows.length} of {formatNumber(total)} assets
           </p>
-        </section>
+        </Card>
+
+        <div className="flex flex-col gap-4">{aside}</div>
       </div>
-    </main>
+    </>
   );
 }

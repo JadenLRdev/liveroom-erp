@@ -21,7 +21,7 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center justify-between gap-3", className)}>
+    <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between", className)}>
       <div className="flex min-w-0 items-center gap-2.5">
         {icon}
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -31,11 +31,11 @@ export function CardHeader({
       </div>
       {action &&
         (actionHref ? (
-          <Link href={actionHref} className="shrink-0 text-[13px] font-semibold text-primary hover:underline">
+          <Link href={actionHref} className="sm:shrink-0 text-[13px] font-semibold text-primary hover:underline">
             {action}
           </Link>
         ) : (
-          <div className="shrink-0">{action}</div>
+          <div className="sm:shrink-0">{action}</div>
         ))}
     </div>
   );

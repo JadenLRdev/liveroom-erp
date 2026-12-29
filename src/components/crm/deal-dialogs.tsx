@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Ban, Calendar, Trophy, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
@@ -50,12 +50,16 @@ export function WinDealDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!deal) return;
-    setError(null);
-    setStart(isoToday());
-    setEnd(plusDays(isoToday(), 180));
-  }, [deal]);
+  // Reset the form when a different deal is opened (instead of an effect).
+  const [prevDeal, setPrevDeal] = useState(deal);
+  if (deal !== prevDeal) {
+    setPrevDeal(deal);
+    if (deal) {
+      setError(null);
+      setStart(isoToday());
+      setEnd(plusDays(isoToday(), 180));
+    }
+  }
 
   const save = async () => {
     if (!deal) return;

@@ -86,7 +86,7 @@ export function ReportBuilder() {
     setSources((cur) => (cur.includes(s) ? (cur.length > 1 ? cur.filter((x) => x !== s) : cur) : [...cur, s]));
 
   return (
-    <div className="grid grid-cols-[360px_1fr] items-start gap-5">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
       <Card className="gap-[18px]">
         <CardHeader title="Report setup" subtitle="Pick data, filters and how to show it" />
 
