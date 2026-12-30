@@ -1,156 +1,133 @@
-import { date, index, integer, jsonb, pgEnum, pgTable, primaryKey, serial, text, unique } from "drizzle-orm/pg-core";
-import { createdAt, money, ts, updatedAt } from "./_shared";
-import { users } from "./admin";
-import { clients, contracts } from "./crm";
+import { type AnyPgColumn, date, index, integer, jsonb, numeric, pgEnum, pgTable, primaryKey, serial, text, timestamp, unique } from 'drizzle-orm/pg-core';
+import { adminUsers } from './admin';
+import { crmClients, crmContracts, crmDeals } from './crm';
+import { financeInvoices } from './finance';
 
-export const projectStatus = pgEnum("projects_project_status", ["Active", "On hold", "Completed"]);
-export const projectHealth = pgEnum("projects_health", ["On track", "At risk", "Critical"]);
-export const milestoneStatus = pgEnum("projects_milestone_status", ["Upcoming", "In progress", "Completed", "Billed"]);
-export const taskStatus = pgEnum("projects_task_status", ["To Do", "In Progress", "In Review", "Done"]);
-export const taskPriority = pgEnum("projects_task_priority", ["High", "Medium", "Low"]);
-export const timesheetStatus = pgEnum("projects_timesheet_status", ["Draft", "Submitted", "Approved", "Rejected"]);
+export const projectsMilestoneStatusEnum = pgEnum('projects_milestone_status', ['Upcoming', 'In progress', 'Completed', 'Billed']);
 
-export const employees = pgTable("projects_employees", {
-  id: text("id").primaryKey(), // e.g. "emp-kasun-perera"
-  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
-  name: text("name").notNull(),
-  title: text("title").notNull().default(""),
-  department: text("department").notNull().default(""),
-  costRate: money("cost_rate").notNull().default(0), // LKR per hour, used for labour costing
-  weeklyCapacity: integer("weekly_capacity").notNull().default(40),
-  createdAt: createdAt(),
+export const projectsHealthEnum = pgEnum('projects_health', ['On track', 'At risk', 'Critical']);
+
+export const projectsProjectStatusEnum = pgEnum('projects_project_status', ['Active', 'On hold', 'Completed']);
+
+export const projectsTaskPriorityEnum = pgEnum('projects_task_priority', ['High', 'Medium', 'Low']);
+
+export const projectsTaskStatusEnum = pgEnum('projects_task_status', ['To Do', 'In Progress', 'In Review', 'Done']);
+
+export const projectsTimesheetStatusEnum = pgEnum('projects_timesheet_status', ['Draft', 'Submitted', 'Approved', 'Rejected']);
+
+export const projectsEmployees = pgTable('projects_employees', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').references((): AnyPgColumn => adminUsers.id),
+  name: text('name').notNull(),
+  title: text('title').notNull(),
+  department: text('department').notNull(),
+  costRate: numeric('cost_rate', { precision: 14, scale: 2 }).notNull(),
+  weeklyCapacity: integer('weekly_capacity').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const employeeSkills = pgTable(
-  "projects_employee_skills",
-  {
-    employeeId: text("employee_id")
-      .notNull()
-      .references(() => employees.id, { onDelete: "cascade" }),
-    skill: text("skill").notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.employeeId, t.skill] })],
-);
-
-export const projects = pgTable("projects_projects", {
-  id: text("id").primaryKey(), // e.g. "prj-031"
-  code: text("code").notNull().unique(), // "PRJ-031"
-  name: text("name").notNull(),
-  clientId: text("client_id")
-    .notNull()
-    .references(() => clients.id),
-  contractId: text("contract_id").references(() => contracts.id, { onDelete: "set null" }),
-  managerId: text("manager_id").references(() => employees.id, { onDelete: "set null" }),
-  startDate: date("start_date", { mode: "string" }).notNull(),
-  endDate: date("end_date", { mode: "string" }).notNull(),
-  budget: money("budget").notNull().default(0),
-  actualCost: money("actual_cost").notNull().default(0), // labour + expenses posted by Finance
-  billingType: text("billing_type").notNull().default("Milestone"),
-  status: projectStatus("status").notNull().default("Active"),
-  health: projectHealth("health").notNull().default("On track"),
-  dealId: text("deal_id"), // CRM deal the project came from, e.g. "dl-118" (no FK, set from the contract)
-  billingRate: money("billing_rate").notNull().default(0), // LKR per billable hour, used for the billing hand-off
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
-
-export const milestones = pgTable("projects_milestones", {
-  id: text("id").primaryKey(), // e.g. "ms-031-2"
-  projectId: text("project_id")
-    .notNull()
-    .references(() => projects.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  dueDate: date("due_date", { mode: "string" }).notNull(),
-  amount: money("amount").notNull().default(0), // billing amount
-  status: milestoneStatus("status").notNull().default("Upcoming"),
-  completedAt: ts("completed_at"),
-  invoiceId: text("invoice_id"), // set by Finance when billed (no FK to avoid a module cycle)
-  position: integer("position").notNull().default(0),
-  autoBill: integer("auto_bill").notNull().default(1), // 1 = invoice automatically when completed (FR-PRJ-10)
-}, (t) => [index("projects_milestones_project_idx").on(t.projectId, t.dueDate)]);
-
-export const tasks = pgTable("projects_tasks", {
-  id: text("id").primaryKey(), // e.g. "tsk-214"
-  code: text("code").notNull().unique(), // "TSK-214"
-  projectId: text("project_id")
-    .notNull()
-    .references(() => projects.id, { onDelete: "cascade" }),
-  milestoneId: text("milestone_id").references(() => milestones.id, { onDelete: "set null" }),
-  title: text("title").notNull(),
-  description: text("description").notNull().default(""),
-  category: text("category").notNull().default("Backend"),
-  priority: taskPriority("priority").notNull().default("Medium"),
-  status: taskStatus("status").notNull().default("To Do"),
-  assigneeId: text("assignee_id").references(() => employees.id, { onDelete: "set null" }),
-  dueDate: date("due_date", { mode: "string" }),
-  estimateHours: money("estimate_hours").notNull().default(0),
-  loggedHours: money("logged_hours").notNull().default(0),
-  checklist: jsonb("checklist").$type<{ text: string; done: boolean }[]>().notNull().default([]),
-  position: integer("position").notNull().default(0),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
+export const projectsEmployeeSkills = pgTable('projects_employee_skills', {
+  employeeId: text('employee_id').notNull().references((): AnyPgColumn => projectsEmployees.id),
+  skill: text('skill').notNull(),
 }, (t) => [
-  index("projects_tasks_project_idx").on(t.projectId, t.status),
-  index("projects_tasks_assignee_idx").on(t.assigneeId),
+    primaryKey({ columns: [t.employeeId, t.skill] }),
 ]);
 
-export const resourceAllocations = pgTable("projects_resource_allocations", {
-  id: serial("id").primaryKey(),
-  projectId: text("project_id")
-    .notNull()
-    .references(() => projects.id, { onDelete: "cascade" }),
-  employeeId: text("employee_id")
-    .notNull()
-    .references(() => employees.id, { onDelete: "cascade" }),
-  role: text("role").notNull().default(""),
-  allocationPct: integer("allocation_pct").notNull(),
-  startDate: date("start_date", { mode: "string" }).notNull(),
-  endDate: date("end_date", { mode: "string" }).notNull(),
+export const projectsProjects = pgTable('projects_projects', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  clientId: text('client_id').notNull().references((): AnyPgColumn => crmClients.id),
+  contractId: text('contract_id').references((): AnyPgColumn => crmContracts.id),
+  managerId: text('manager_id').references((): AnyPgColumn => projectsEmployees.id),
+  startDate: date('start_date').notNull(),
+  endDate: date('end_date').notNull(),
+  budget: numeric('budget', { precision: 14, scale: 2 }).notNull(),
+  actualCost: numeric('actual_cost', { precision: 14, scale: 2 }).notNull(),
+  billingType: text('billing_type').notNull(),
+  status: projectsProjectStatusEnum('status').notNull(),
+  health: projectsHealthEnum('health').notNull(),
+  dealId: text('deal_id').references((): AnyPgColumn => crmDeals.id), // proposed FK
+  billingRate: numeric('billing_rate', { precision: 14, scale: 2 }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const timesheets = pgTable(
-  "projects_timesheets",
-  {
-    id: text("id").primaryKey(), // e.g. "ts-emp-kasun-perera-2026-w42"
-    employeeId: text("employee_id")
-      .notNull()
-      .references(() => employees.id, { onDelete: "cascade" }),
-    weekStart: date("week_start", { mode: "string" }).notNull(),
-    status: timesheetStatus("status").notNull().default("Draft"),
-    submittedAt: ts("submitted_at"),
-    approvedBy: text("approved_by").references(() => users.id, { onDelete: "set null" }),
-    approvedAt: ts("approved_at"),
-    comment: text("comment"),
-    labourCost: money("labour_cost").notNull().default(0), // filled on approval
-    sentToFinance: integer("sent_to_finance").notNull().default(0),
-  },
-  (t) => [unique("projects_timesheets_employee_week").on(t.employeeId, t.weekStart)],
-);
-
-/** Open staffing requests shown next to the allocation heatmap. */
-export const resourceRequests = pgTable("projects_resource_requests", {
-  id: serial("id").primaryKey(),
-  projectId: text("project_id").references(() => projects.id, { onDelete: "cascade" }),
-  title: text("title").notNull(),
-  priority: text("priority").notNull().default("Planned"), // Urgent | Planned
-  note: text("note").notNull().default(""),
-  status: text("status").notNull().default("Open"), // Open | Filled | Cancelled
-  createdAt: createdAt(),
+export const projectsMilestones = pgTable('projects_milestones', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id').notNull().references((): AnyPgColumn => projectsProjects.id),
+  name: text('name').notNull(),
+  dueDate: date('due_date').notNull(),
+  amount: numeric('amount', { precision: 14, scale: 2 }).notNull(),
+  status: projectsMilestoneStatusEnum('status').notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  invoiceId: text('invoice_id').references((): AnyPgColumn => financeInvoices.id), // proposed FK
+  position: integer('position').notNull(),
+  autoBill: integer('auto_bill').notNull(),
 });
 
-/** Weak entity: one row per timesheet, day and project. */
-export const timesheetEntries = pgTable(
-  "projects_timesheet_entries",
-  {
-    timesheetId: text("timesheet_id")
-      .notNull()
-      .references(() => timesheets.id, { onDelete: "cascade" }),
-    workDate: date("work_date", { mode: "string" }).notNull(),
-    projectId: text("project_id")
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
-    taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
-    hours: money("hours").notNull().default(0),
-  },
-  (t) => [primaryKey({ columns: [t.timesheetId, t.workDate, t.projectId] })],
-);
+export const projectsTasks = pgTable('projects_tasks', {
+  id: text('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  projectId: text('project_id').notNull().references((): AnyPgColumn => projectsProjects.id),
+  milestoneId: text('milestone_id').references((): AnyPgColumn => projectsMilestones.id),
+  title: text('title').notNull(),
+  description: text('description').notNull(),
+  category: text('category').notNull(),
+  priority: projectsTaskPriorityEnum('priority').notNull(),
+  status: projectsTaskStatusEnum('status').notNull(),
+  assigneeId: text('assignee_id').references((): AnyPgColumn => projectsEmployees.id),
+  dueDate: date('due_date'),
+  estimateHours: numeric('estimate_hours', { precision: 14, scale: 2 }).notNull(),
+  loggedHours: numeric('logged_hours', { precision: 14, scale: 2 }).notNull(),
+  checklist: jsonb('checklist').notNull(),
+  position: integer('position').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const projectsResourceAllocations = pgTable('projects_resource_allocations', {
+  id: serial('id').primaryKey(),
+  projectId: text('project_id').notNull().references((): AnyPgColumn => projectsProjects.id),
+  employeeId: text('employee_id').notNull().references((): AnyPgColumn => projectsEmployees.id),
+  role: text('role').notNull(),
+  allocationPct: integer('allocation_pct').notNull(),
+  startDate: date('start_date').notNull(),
+  endDate: date('end_date').notNull(),
+});
+
+export const projectsResourceRequests = pgTable('projects_resource_requests', {
+  id: serial('id').primaryKey(),
+  projectId: text('project_id').references((): AnyPgColumn => projectsProjects.id),
+  title: text('title').notNull(),
+  priority: text('priority').notNull(),
+  note: text('note').notNull(),
+  status: text('status').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const projectsTimesheets = pgTable('projects_timesheets', {
+  id: text('id').primaryKey(),
+  employeeId: text('employee_id').notNull().references((): AnyPgColumn => projectsEmployees.id),
+  weekStart: date('week_start').notNull(),
+  status: projectsTimesheetStatusEnum('status').notNull(),
+  submittedAt: timestamp('submitted_at', { withTimezone: true }),
+  approvedBy: text('approved_by').references((): AnyPgColumn => adminUsers.id),
+  approvedAt: timestamp('approved_at', { withTimezone: true }),
+  comment: text('comment'),
+  labourCost: numeric('labour_cost', { precision: 14, scale: 2 }).notNull(),
+  sentToFinance: integer('sent_to_finance').notNull(),
+}, (t) => [
+    unique('projects_timesheets_employee_id_week_start_unique').on(t.employeeId, t.weekStart),
+]);
+
+export const projectsTimesheetEntries = pgTable('projects_timesheet_entries', {
+  timesheetId: text('timesheet_id').notNull().references((): AnyPgColumn => projectsTimesheets.id),
+  workDate: date('work_date').notNull(),
+  projectId: text('project_id').notNull().references((): AnyPgColumn => projectsProjects.id),
+  taskId: text('task_id').references((): AnyPgColumn => projectsTasks.id),
+  hours: numeric('hours', { precision: 14, scale: 2 }).notNull(),
+  id: serial('id').primaryKey(), // proposed
+}, (t) => [
+    index('projects_timesheet_entries_sheet_date_project_idx').on(t.timesheetId, t.workDate, t.projectId),
+]);
