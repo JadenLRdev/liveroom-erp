@@ -2,17 +2,69 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { activeLeaf, moduleNav, workspaceNav } from "@/lib/nav";
 import { currentUser } from "@/lib/mock/common";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 
+/**
+ * Mobile drawer state for the sidebar. On md+ the sidebar is always visible
+ * and this value is ignored. On < md it controls the off-canvas drawer.
+ */
+type SidebarCtx = { open: boolean; toggle: () => void; close: () => void };
+const SidebarContext = createContext<SidebarCtx>({ open: false, toggle: () => {}, close: () => {} });
+export const useSidebar = () => useContext(SidebarContext);
+
+export function SidebarProvider({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const toggle = useCallback(() => setOpen((v) => !v), []);
+  const close = useCallback(() => setOpen(false), []);
+  // Lock body scroll + close on Escape while the mobile drawer is open.
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open, close]);
+  return <SidebarContext.Provider value={{ open, toggle, close }}>{children}</SidebarContext.Provider>;
+}
+
 export function Sidebar() {
   const pathname = usePathname();
+  const { open, close } = useSidebar();
+
+  // Close drawer whenever the route changes.
+  useEffect(() => {
+    close();
+  }, [pathname, close]);
 
   return (
-    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-sidebar px-3.5 pt-[22px] pb-[18px] scrollbar-thin">
+    <>
+      {/* Mobile backdrop */}
+      <div
+        className={cn(
+          "fixed inset-0 z-40 bg-ink/40 backdrop-blur-[2px] transition-opacity md:hidden",
+          open ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+        aria-hidden={!open}
+        onClick={close}
+      />
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex h-screen w-64 shrink-0 flex-col overflow-y-auto bg-sidebar px-3.5 pt-[22px] pb-[18px] scrollbar-thin transition-transform",
+          "md:sticky md:top-0 md:z-auto md:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+        )}
+      >
       <Link href="/dashboard" className="px-2 pb-4">
         <Logo />
       </Link>
@@ -100,7 +152,8 @@ export function Sidebar() {
           <span className="text-[11px] text-sidebar-muted">{currentUser.role}</span>
         </span>
       </Link>
-    </aside>
+      </aside>
+    </>
   );
 }
 
